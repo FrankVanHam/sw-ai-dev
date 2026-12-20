@@ -1,0 +1,107 @@
+#% text_encoding = iso8859_1
+_package user
+$
+
+_pragma(classify_level=restricted, topic={stream, markdown})
+_method md_markdown_test.test_github_extension_properties()
+	## Checks extension constructors and their Magik-facing properties.
+	_local cell << md_table_cell.new()
+	_self.assert_unset(cell.get_alignment())
+	_for alignment _over {:left, :center, :right}.fast_elements()
+	_loop
+		cell.set_alignment(alignment)
+		_self.assert_true(cell.get_alignment() _is alignment)
+	_endloop
+	cell.set_alignment(_unset)
+	_self.assert_unset(cell.get_alignment())
+	cell.set_header(_true)
+	cell.set_width(4)
+	_self.assert_true(cell.is_header())
+	_self.assert_equals(4, cell.get_width())
+
+	_local strike << md_strikethrough.new("~~")
+	_self.assert_equals("~~", strike.get_opening_delimiter())
+	_self.assert_equals("~~", strike.get_closing_delimiter())
+	_self.assert_true(md_task_list_item_marker.new(_true).is_checked())
+	_self.assert_equals(_false, md_task_list_item_marker.new(_false).is_checked())
+	_local alert << md_alert.new("TIP")
+	_self.assert_equals("TIP", alert.get_type())
+	_self.assert_equals(_false, alert.has_body())
+	_self.assert_equals("id", md_footnote_definition.new("id").get_label())
+	_self.assert_equals("id", md_footnote_reference.new("id").get_label())
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={stream, markdown})
+_method md_markdown_test.test_github_extensions_round_trip()
+	## Checks the default parser and renderer on all GitHub preset features.
+	_local markdown << "| Name | Score |" + %newline +
+		"| :--- | ---: |" + %newline + "| Ada | 42 |" + %newline + %newline +
+		"A ~~deleted~~ word and https://example.org and note[^id]." +
+		%newline + %newline + "- [x] Done" + %newline + "- [ ] Todo" +
+		%newline + %newline + "> [!NOTE]" + %newline + "> Alert body" +
+		%newline + %newline + "[^id]: Footnote text" + %newline
+	_local parser << md_parser.new()
+	_local document << parser.parse(markdown)
+	_self.assert_github_document(document)
+	_local rendered << md_markdown_renderer.new().render(document)
+	_self.assert_github_document(parser.parse(rendered))
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={stream, markdown})
+_private _method md_markdown_test.assert_github_document(document)
+	# Checks typed navigation and representative properties for each feature.
+	_local table << _self.find_required_node(document, md_table_block)
+	_self.find_required_node(table, md_table_head)
+	_self.find_required_node(table, md_table_body)
+	_self.find_required_node(table, md_table_row)
+	_local cell << _self.find_required_node(table, md_table_cell)
+	_self.assert_true(cell.is_header())
+	_self.assert_true(cell.get_alignment() _is :left)
+	_self.assert_true(cell.get_next().get_alignment() _is :right)
+	_self.assert_equals("~~", _self.find_required_node(document,
+		md_strikethrough).get_opening_delimiter())
+	_self.assert_equals("https://example.org", _self.find_required_node(document,
+		md_link).get_destination())
+	_self.assert_true(_self.find_required_node(document,
+		md_task_list_item_marker).is_checked())
+	_local alert << _self.find_required_node(document, md_alert)
+	_self.assert_equals("NOTE", alert.get_type())
+	_self.assert_true(alert.has_body())
+	_self.assert_equals("id", _self.find_required_node(document,
+		md_footnote_reference).get_label())
+	_self.assert_equals("id", _self.find_required_node(document,
+		md_footnote_definition).get_label())
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={stream, markdown})
+_private _method md_markdown_test.find_required_node(root, exemplar)
+	# Fails the test if a typed node is absent.
+	_local node << _self.find_node(root, exemplar)
+	_self.assert_not_unset(node)
+	_return node
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={stream, markdown})
+_private _method md_markdown_test.find_node(root, exemplar)
+	# Searches the wrapped node tree in document order.
+	_if root.is_kind_of?(exemplar)
+	_then
+		_return root
+	_endif
+	_local child << root.get_first_child()
+	_while child _isnt _unset
+	_loop
+		_local found << _self.find_node(child, exemplar)
+		_if found _isnt _unset
+		_then
+			_return found
+		_endif
+		child << child.get_next()
+	_endloop
+	_return _unset
+_endmethod
+$

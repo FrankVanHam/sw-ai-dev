@@ -1,0 +1,147 @@
+#% text_encoding = iso8859_1
+_package user
+$
+
+_pragma(classify_level=restricted, topic={stream, markdown})
+_method md_markdown_test.test_node_literals()
+	## Checks literal setters, getters, and unset values on all literal nodes.
+	_for node _over {md_code.new(), md_fenced_code_block.new(), md_html_block.new(),
+		md_html_inline.new(), md_indented_code_block.new(),
+		md_thematic_break.new()}.fast_elements()
+	_loop
+		node.set_literal("Caf" + %u00E9)
+		_self.assert_equals("Caf" + %u00E9, node.get_literal())
+		node.set_literal(_unset)
+		_self.assert_unset(node.get_literal())
+	_endloop
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={stream, markdown})
+_method md_markdown_test.test_link_image_and_reference_attributes()
+	## Checks destinations, titles, labels, and unset values.
+	_for node _over {md_link.new(), md_image.new(),
+		md_link_reference_definition.new()}.fast_elements()
+	_loop
+		node.set_destination("relative.md")
+		node.set_title("Title")
+		_self.assert_equals("relative.md", node.get_destination())
+		_self.assert_equals("Title", node.get_title())
+		node.set_destination(_unset)
+		node.set_title(_unset)
+		_self.assert_unset(node.get_destination())
+		_self.assert_unset(node.get_title())
+	_endloop
+	_local reference << md_link_reference_definition.new()
+	reference.set_label("example")
+	_self.assert_equals("example", reference.get_label())
+	reference.set_label(_unset)
+	_self.assert_unset(reference.get_label())
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={stream, markdown})
+_method md_markdown_test.test_emphasis_delimiters()
+	## Checks opening and closing delimiters on both emphasis nodes.
+	_for node _over {md_emphasis.new(), md_strong_emphasis.new()}.fast_elements()
+	_loop
+		node.set_delimiter("_")
+		_self.assert_equals("_", node.get_opening_delimiter())
+		_self.assert_equals("_", node.get_closing_delimiter())
+		node.set_delimiter(_unset)
+		_self.assert_unset(node.get_opening_delimiter())
+		_self.assert_unset(node.get_closing_delimiter())
+	_endloop
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={stream, markdown})
+_method md_markdown_test.test_list_attributes()
+	## Checks list tightness, markers, and list-item indents.
+	_local bullet << md_bullet_list.new()
+	_local ordered << md_ordered_list.new()
+	_for node _over {bullet, ordered}.fast_elements()
+	_loop
+		node.set_tight(_true)
+		_self.assert_true(node.is_tight())
+		node.set_tight(_false)
+		_self.assert_equals(_false, node.is_tight())
+	_endloop
+	bullet.set_marker("+")
+	_self.assert_equals("+", bullet.get_marker())
+	bullet.set_bullet_marker("-")
+	_self.assert_equals("-", bullet.get_bullet_marker())
+	bullet.set_marker(_unset)
+	_self.assert_unset(bullet.get_marker())
+
+	ordered.set_marker_start_number(7)
+	_self.assert_equals(7, ordered.get_marker_start_number())
+	ordered.set_marker_delimiter(")")
+	_self.assert_equals(")", ordered.get_marker_delimiter())
+	ordered.set_start_number(9)
+	_self.assert_equals(9, ordered.get_start_number())
+	ordered.set_delimiter(".")
+	_self.assert_equals(".", ordered.get_delimiter())
+	ordered.set_marker_start_number(_unset)
+	ordered.set_marker_delimiter(_unset)
+	_self.assert_unset(ordered.get_marker_start_number())
+	_self.assert_unset(ordered.get_marker_delimiter())
+
+	_local item << md_list_item.new()
+	item.set_marker_indent(2)
+	item.set_content_indent(4)
+	_self.assert_equals(2, item.get_marker_indent())
+	_self.assert_equals(4, item.get_content_indent())
+	item.set_marker_indent(_unset)
+	item.set_content_indent(_unset)
+	_self.assert_unset(item.get_marker_indent())
+	_self.assert_unset(item.get_content_indent())
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={stream, markdown})
+_method md_markdown_test.test_fenced_code_attributes()
+	## Checks current and deprecated fence metadata accessors.
+	_local node << md_fenced_code_block.new()
+	node.set_fence_character("~")
+	_self.assert_equals("~", node.get_fence_character())
+	node.set_opening_fence_length(3)
+	node.set_closing_fence_length(4)
+	_self.assert_equals(3, node.get_opening_fence_length())
+	_self.assert_equals(4, node.get_closing_fence_length())
+	node.set_fence_indent(2)
+	_self.assert_equals(2, node.get_fence_indent())
+	node.set_info("magik")
+	_self.assert_equals("magik", node.get_info())
+	node.set_fence_char("`")
+	_self.assert_equals("`", node.get_fence_char())
+	node.set_fence_length(3)
+	_self.assert_equals(3, node.get_fence_length())
+	node.set_opening_fence_length(_unset)
+	node.set_closing_fence_length(_unset)
+	node.set_fence_character(_unset)
+	node.set_info(_unset)
+	_self.assert_unset(node.get_opening_fence_length())
+	_self.assert_unset(node.get_closing_fence_length())
+	_self.assert_unset(node.get_fence_character())
+	_self.assert_unset(node.get_info())
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={stream, markdown})
+_method md_markdown_test.test_parsed_nodes_use_typed_wrappers()
+	## Checks typed navigation for parsed paragraphs, emphasis, links, and code.
+	_local document << md_parser.new().parse("A *word* and [link](target) `code`.")
+	_local paragraph << document.get_first_child()
+	_self.assert_true(paragraph.is_kind_of?(md_paragraph))
+	_local emphasis << paragraph.get_first_child().get_next()
+	_self.assert_true(emphasis.is_kind_of?(md_emphasis))
+	_self.assert_equals("*", emphasis.get_opening_delimiter())
+	_local link << emphasis.get_next().get_next()
+	_self.assert_true(link.is_kind_of?(md_link))
+	_self.assert_equals("target", link.get_destination())
+	_local code << link.get_next().get_next()
+	_self.assert_true(code.is_kind_of?(md_code))
+	_self.assert_equals("code", code.get_literal())
+_endmethod
+$

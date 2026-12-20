@@ -1,0 +1,138 @@
+#% text_encoding = iso8859_1
+_package user
+$
+
+_pragma(classify_level=restricted, topic={stream, markdown})
+## Tests Markdown file I/O and Java-backed node wrappers using MUnit.
+def_slotted_exemplar(:md_markdown_test, {}, :test_case)
+$
+
+_pragma(classify_level=restricted, topic={stream, markdown})
+_method md_markdown_test.test_read_headings_and_text()
+	## Reads independent UTF-8 input with no final newline.
+	_local path << system.create_temp_file("markdown-reader.md")
+	_protect
+		_local output << external_text_output_stream.new(path, :utf8)
+		_protect
+			output.write("# First heading", %newline, %newline,
+				_self.sample_text(), %newline, %newline, "###### Last heading")
+		_protection
+			output.close()
+		_endprotect
+
+		_self.assert_sample_document(md_markdown.read_document_file(path))
+	_protection
+		system.unlink(path)
+	_endprotect
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={stream, markdown})
+_method md_markdown_test.test_write_headings_and_text()
+	## Checks the written UTF-8 Markdown independently of the file reader.
+	_local path << system.create_temp_file("markdown-writer.md")
+	_protect
+		md_markdown.write_document_file(path, _self.sample_document())
+
+		_local input << external_text_input_stream.new(path, :utf8)
+		_protect
+			_self.assert_equals("# First heading", input.get_line())
+			_self.assert_equals("", input.get_line())
+			_self.assert_equals(_self.sample_text(), input.get_line())
+			_self.assert_equals("", input.get_line())
+			_self.assert_equals("###### Last heading", input.get_line())
+			_self.assert_unset(input.get_line())
+		_protection
+			input.close()
+		_endprotect
+	_protection
+		system.unlink(path)
+	_endprotect
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={stream, markdown})
+_method md_markdown_test.test_headings_and_text_round_trip()
+	## Checks node order, heading levels, and text after writing and reading.
+	_local path << system.create_temp_file("markdown-roundtrip.md")
+	_protect
+		md_markdown.write_document_file(path, _self.sample_document())
+		_self.assert_sample_document(md_markdown.read_document_file(path))
+	_protection
+		system.unlink(path)
+	_endprotect
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={stream, markdown})
+_private _method md_markdown_test.sample_text()
+	# Includes non-ASCII characters without depending on source encoding.
+	_return "Plain text: Caf" + %u00E9 + " " + %u4E2D
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={stream, markdown})
+_private _method md_markdown_test.sample_document()
+	# Builds headings directly and obtains a paragraph from the in-memory parser.
+	_local document << md_document.new()
+	_local first_heading << md_heading.new()
+	first_heading.set_level(1)
+	first_heading.append_child(md_text.new("First heading"))
+	document.append_child(first_heading)
+
+	_local paragraph_document << md_parser.new().parse(_self.sample_text())
+	document.append_child(paragraph_document.get_first_child())
+
+	_local last_heading << md_heading.new()
+	last_heading.set_level(6)
+	last_heading.append_child(md_text.new("Last heading"))
+	document.append_child(last_heading)
+	_return document
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={stream, markdown})
+_private _method md_markdown_test.assert_sample_document(document)
+	# Checks the complete expected block and text-node structure.
+	_self.assert_true(document.is_kind_of?(md_document))
+	_self.assert_unset(document.get_parent())
+
+	_local first_heading << document.get_first_child()
+	_self.assert_not_unset(first_heading)
+	_self.assert_true(first_heading.is_kind_of?(md_heading))
+	_self.assert_equals(1, first_heading.get_level())
+	_self.assert_unset(first_heading.get_previous())
+	_self.assert_single_text(first_heading, "First heading")
+
+	_local paragraph << first_heading.get_next()
+	_self.assert_not_unset(paragraph)
+	_self.assert_true(paragraph.is_kind_of?(md_paragraph))
+	_self.assert_single_text(paragraph, _self.sample_text())
+
+	_local last_heading << paragraph.get_next()
+	_self.assert_not_unset(last_heading)
+	_self.assert_true(last_heading.is_kind_of?(md_heading))
+	_self.assert_equals(6, last_heading.get_level())
+	_self.assert_single_text(last_heading, "Last heading")
+	_self.assert_unset(last_heading.get_next())
+
+	_local last_child << document.get_last_child()
+	_self.assert_true(last_child.is_kind_of?(md_heading))
+	_self.assert_equals(6, last_child.get_level())
+	_self.assert_single_text(last_child, "Last heading")
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={stream, markdown})
+_private _method md_markdown_test.assert_single_text(parent, expected)
+	# Checks literal content and that the parent contains exactly one text node.
+	_local text << parent.get_first_child()
+	_self.assert_not_unset(text)
+	_self.assert_true(text.is_kind_of?(md_text))
+	_self.assert_equals(expected, text.get_literal())
+	_self.assert_unset(text.get_previous())
+	_self.assert_unset(text.get_next())
+	_self.assert_unset(text.get_first_child())
+	_self.assert_unset(text.get_last_child())
+_endmethod
+$

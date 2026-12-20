@@ -1,0 +1,165 @@
+#% text_encoding = iso8859_1
+_package user
+$
+
+_pragma(classify_level=restricted, topic={stream, markdown})
+_method md_markdown_test.test_new_node_tree_operations()
+	## Checks shared tree methods using suitable parents, siblings, and children.
+	_local task_list << md_bullet_list.new()
+	_local task_item << md_list_item.new()
+	_local task_paragraph << md_paragraph.new()
+	task_list.append_child(task_item)
+	task_item.append_child(task_paragraph)
+
+	# Each fixture contains parent, node, previous sibling, next sibling,
+	# first child, and last child. Unset entries are not applicable.
+	_for fixture _over {
+		{md_document.new(), md_block_quote.new(), md_paragraph.new(), md_paragraph.new(),
+			md_paragraph.new(), md_paragraph.new()},
+		{md_document.new(), md_bullet_list.new(), md_paragraph.new(), md_paragraph.new(),
+			md_list_item.new(), md_list_item.new()},
+		{md_paragraph.new(), md_code.new(), md_text.new("before"), md_text.new("after"),
+			_unset, _unset},
+		{md_paragraph.new(), md_emphasis.new(), md_text.new("before"), md_text.new("after"),
+			md_text.new("first"), md_text.new("last")},
+		{md_document.new(), md_fenced_code_block.new(), md_paragraph.new(), md_paragraph.new(),
+			_unset, _unset},
+		{md_paragraph.new(), md_hard_line_break.new(), md_text.new("before"), md_text.new("after"),
+			_unset, _unset},
+		{md_document.new(), md_html_block.new(), md_paragraph.new(), md_paragraph.new(),
+			_unset, _unset},
+		{md_paragraph.new(), md_html_inline.new(), md_text.new("before"), md_text.new("after"),
+			_unset, _unset},
+		{md_paragraph.new(), md_image.new(), md_text.new("before"), md_text.new("after"),
+			md_text.new("first"), md_text.new("last")},
+		{md_document.new(), md_indented_code_block.new(), md_paragraph.new(), md_paragraph.new(),
+			_unset, _unset},
+		{md_paragraph.new(), md_link.new(), md_text.new("before"), md_text.new("after"),
+			md_text.new("first"), md_text.new("last")},
+		{md_document.new(), md_link_reference_definition.new(), md_paragraph.new(), md_paragraph.new(),
+			_unset, _unset},
+		{md_bullet_list.new(), md_list_item.new(), md_list_item.new(), md_list_item.new(),
+			md_paragraph.new(), md_paragraph.new()},
+		{md_document.new(), md_ordered_list.new(), md_paragraph.new(), md_paragraph.new(),
+			md_list_item.new(), md_list_item.new()},
+		{md_document.new(), md_paragraph.new(), md_paragraph.new(), md_paragraph.new(),
+			md_text.new("first"), md_text.new("last")},
+		{md_paragraph.new(), md_soft_line_break.new(), md_text.new("before"), md_text.new("after"),
+			_unset, _unset},
+		{md_paragraph.new(), md_strong_emphasis.new(), md_text.new("before"), md_text.new("after"),
+			md_text.new("first"), md_text.new("last")},
+		{md_document.new(), md_thematic_break.new(), md_paragraph.new(), md_paragraph.new(),
+			_unset, _unset},
+		{md_document.new(), md_table_block.new(), md_paragraph.new(), md_paragraph.new(),
+			md_table_head.new(), md_table_body.new()},
+		{md_table_block.new(), md_table_body.new(), md_table_head.new(), _unset,
+			md_table_row.new(), md_table_row.new()},
+		{md_table_block.new(), md_table_head.new(), _unset, md_table_body.new(),
+			md_table_row.new(), _unset},
+		{md_table_body.new(), md_table_row.new(), md_table_row.new(), md_table_row.new(),
+			md_table_cell.new(), md_table_cell.new()},
+		{md_table_row.new(), md_table_cell.new(), md_table_cell.new(), md_table_cell.new(),
+			md_text.new("first"), md_text.new("last")},
+		{md_paragraph.new(), md_strikethrough.new("~~"), md_text.new("before"), md_text.new("after"),
+			md_text.new("first"), md_text.new("last")},
+		{task_paragraph, md_task_list_item_marker.new(_true), _unset, md_text.new("after"),
+			_unset, _unset},
+		{md_document.new(), md_alert.new("NOTE"), md_paragraph.new(), md_paragraph.new(),
+			md_alert_title.new(), md_paragraph.new()},
+		{md_alert.new("NOTE"), md_alert_title.new(), _unset, md_paragraph.new(),
+			md_text.new("first"), md_text.new("last")},
+		{md_document.new(), md_footnote_definition.new("id"), md_paragraph.new(), md_paragraph.new(),
+			md_paragraph.new(), md_paragraph.new()},
+		{md_paragraph.new(), md_footnote_reference.new("id"), md_text.new("before"), md_text.new("after"),
+			_unset, _unset},
+		{md_paragraph.new(), md_inline_footnote.new(), md_text.new("before"), md_text.new("after"),
+			md_text.new("first"), md_text.new("last")}
+	}.fast_elements()
+	_loop
+		_self.assert_node_tree_fixture(fixture)
+	_endloop
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={stream, markdown})
+_private _method md_markdown_test.assert_node_tree_fixture(fixture)
+	# Exercises tree operations without forcing children into leaf nodes.
+	_local parent << fixture[1]
+	_local node << fixture[2]
+	_local before << fixture[3]
+	_local after << fixture[4]
+	_local first_child << fixture[5]
+	_local last_child << fixture[6]
+	_local description << node.to_string()
+	_self.assert_not_unset(description, "Node string should not be unset")
+	_for selector _over {:|append_child()|, :|prepend_child()|,
+		:|insert_before()|, :|insert_after()|}.fast_elements()
+	_loop
+		_self.assert_true(node.responds_to?(selector),
+			write_string(description, " should expose ", selector))
+	_endloop
+
+	parent.append_child(node)
+	_local actual_parent << node.get_parent()
+	_self.assert_not_unset(actual_parent, write_string(description, " should have a parent"))
+	_self.assert_equals(parent.to_string(), actual_parent.to_string(),
+		write_string(description, " should have the expected parent"))
+	_self.assert_unset(node.get_previous(), write_string(description, " should have no previous sibling"))
+	_self.assert_unset(node.get_next(), write_string(description, " should have no next sibling"))
+	_self.assert_unset(node.get_first_child(), write_string(description, " should initially have no first child"))
+	_self.assert_unset(node.get_last_child(), write_string(description, " should initially have no last child"))
+
+	_if first_child _isnt _unset
+	_then
+		_if last_child _is _unset
+		_then
+			node.append_child(first_child)
+			last_child << first_child
+		_else
+			node.append_child(last_child)
+			node.prepend_child(first_child)
+		_endif
+		_local actual_first << node.get_first_child()
+		_local actual_last << node.get_last_child()
+		_self.assert_not_unset(actual_first, write_string(description, " should have a first child"))
+		_self.assert_not_unset(actual_last, write_string(description, " should have a last child"))
+		_self.assert_equals(first_child.to_string(), actual_first.to_string(),
+			write_string(description, " should have the prepended first child"))
+		_self.assert_equals(last_child.to_string(), actual_last.to_string(),
+			write_string(description, " should have the appended last child"))
+		_if fixture[6] _isnt _unset
+		_then
+			_self.assert_not_unset(actual_first.get_next(),
+				write_string(description, " first child should have a next sibling"))
+			_self.assert_not_unset(actual_last.get_previous(),
+				write_string(description, " last child should have a previous sibling"))
+		_else
+			_self.assert_unset(actual_first.get_next(),
+				write_string(description, " single child should have no next sibling"))
+			_self.assert_unset(actual_last.get_previous(),
+				write_string(description, " single child should have no previous sibling"))
+		_endif
+	_endif
+
+	_if before _isnt _unset
+	_then
+		node.insert_before(before)
+		_local previous << node.get_previous()
+		_self.assert_not_unset(previous, write_string(description, " should have a previous sibling"))
+		_self.assert_equals(before.to_string(), previous.to_string(),
+			write_string(description, " should have the inserted previous sibling"))
+	_endif
+	_if after _isnt _unset
+	_then
+		node.insert_after(after)
+		_local next << node.get_next()
+		_self.assert_not_unset(next, write_string(description, " should have a next sibling"))
+		_self.assert_equals(after.to_string(), next.to_string(),
+			write_string(description, " should have the inserted next sibling"))
+	_endif
+	node.unlink()
+	_self.assert_unset(node.get_parent(), write_string(description, " should have no parent after unlink"))
+	_self.assert_unset(node.get_previous(), write_string(description, " should have no previous sibling after unlink"))
+	_self.assert_unset(node.get_next(), write_string(description, " should have no next sibling after unlink"))
+_endmethod
+$

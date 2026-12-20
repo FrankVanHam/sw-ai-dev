@@ -1,0 +1,59 @@
+_package user
+$
+
+_pragma(classify_level=basic, topic={markdown})
+## Reads and writes UTF-8 Markdown files using the Java parser and renderer
+## provided by the Markdown interoperability bundle.
+def_slotted_exemplar(:md_markdown, {})
+$
+
+_pragma(classify_level=basic, topic={markdown})
+## Reads a UTF-8 Markdown file and parses its contents into a document tree.
+##
+## filename is the string path of the Markdown file to read.
+##
+## Returns the parsed document as an md_document.
+## File I/O and parser errors are not suppressed.
+_method md_markdown.read_document_file(filename)
+	_local input_stream << external_text_input_stream.new(filename, :utf8)
+	_local contents_stream << internal_text_output_stream.new()
+	_local parser << md_parser.new()
+	_local character
+
+	_protect
+		_loop
+			_if (character << input_stream.get()) _is _unset
+			_then _leave
+			_endif
+			contents_stream.write(character)
+		_endloop
+	_protection
+		input_stream.close()
+	_endprotect
+
+	_return parser.parse(contents_stream.string)
+_endmethod
+$
+
+_pragma(classify_level=basic, topic={markdown})
+## Renders a document as Markdown and writes it to a UTF-8 text file.
+##
+## filename is the string path of the output file.
+## document is the md_document to render and write.
+##
+## Returns _unset after the file has been written successfully. File and
+## renderer errors are not suppressed.
+_method md_markdown.write_document_file(filename, document)
+	_local renderer << md_markdown_renderer.new()
+	_local markdown << renderer.render(document)
+	_local output_stream << external_text_output_stream.new(filename, :utf8)
+
+	_protect
+		output_stream.write(markdown)
+	_protection
+		output_stream.close()
+	_endprotect
+
+	_return _unset
+_endmethod
+$

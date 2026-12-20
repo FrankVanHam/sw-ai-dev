@@ -1,0 +1,9 @@
+sw_markdown 1
+
+description
+	Reads and writes Markdown documents.
+end
+
+requires_java
+	com.fvh.sw.markdown.markdown
+end

@@ -1,0 +1,5 @@
+load.magik
+
+# Java / Maven
+**/target/
+*.class

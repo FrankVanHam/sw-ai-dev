@@ -1,0 +1,21 @@
+sw_markdown_test 1
+
+description
+	Tests reading and writing Markdown headings and text.
+end
+
+requires
+	sw_markdown
+	munit_base
+end
+
+tests_modules
+	sw_markdown
+end
+
+test
+	name sw_markdown
+	topics munit,markdown
+	framework munit
+	args md_markdown_test
+end
