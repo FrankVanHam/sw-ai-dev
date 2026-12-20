@@ -22,10 +22,6 @@ _method okf_bundle_test.test_root_and_nested_indexes()
 	_local block << root_index.get_first_child()
 	_self.assert_not_unset(block)
 	_self.assert_true(block.is_kind_of?(md_yaml_front_matter_block))
-	_local metadata << block.get_first_child()
-	_self.assert_not_unset(metadata)
-	_self.assert_true(metadata.is_kind_of?(md_yaml_front_matter_node))
-	_self.assert_equals("title", metadata.get_key())
 	_local heading << block.get_next()
 	_self.assert_not_unset(heading)
 	_self.assert_true(heading.is_kind_of?(md_heading))
@@ -134,11 +130,13 @@ _method okf_bundle_test.test_write_nested_bundle()
 			bundle.write_new(path)
 
 			_self.assert_true(system.file_exists?(concept_path))
-			_self.assert_first_lines(root_index, {"---", "title: Network",
-				"description: Network assets", "---"})
+			_self.assert_first_lines(root_index, {"---",
+				"title: " + %u0022 + "Network" + %u0022,
+				"description: " + %u0022 + "Network assets" + %u0022, "---"})
 			_self.assert_first_lines(assets_index, {"# assets"})
 			_self.assert_first_lines(electrical_index, {"# electrical"})
-			_self.assert_first_lines(concept_path, {"---", "type: asset", "---"})
+			_self.assert_first_lines(concept_path,
+				{"---", "type: " + %u0022 + "asset" + %u0022, "---"})
 			_local written << md_markdown.read_document_file(concept_path)
 			_local front_matter << written.get_first_child()
 			_self.assert_not_unset(front_matter)

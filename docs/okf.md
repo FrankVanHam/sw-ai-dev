@@ -42,14 +42,21 @@ copied, and the caller must not modify or pass it to another concept after
 transfer.
 `put_metadata(key, value)` adds a distinct key. `as_document()` returns the
 same document with refreshed front matter prepended to the body; callers must
-not modify the returned document. Rendering may normalize formatting.
+not modify the returned document. Front-matter entries are raw nodes, not
+`md_yaml_front_matter_node` objects. Scalars render as quoted strings and
+lists in flow style; rendering may otherwise normalize formatting.
 
-For now, keys must match `[A-Za-z_][A-Za-z0-9_-]*`. Scalar values must match
-`[A-Za-z](?:[A-Za-z0-9 _./-]*[A-Za-z0-9_./-])?` and must not be `true`,
-`false`, or `null` in any case. Lists must be simple vectors of at least two such strings; empty
-and singleton lists are rejected because the current front-matter renderer
-would change their YAML types. Unsupported values raise an error rather than
-being silently converted. Metadata values are copied when stored.
+Keys must match `[A-Za-z_][A-Za-z0-9_-]*`. Values may be strings or simple
+vectors of strings, including empty and singleton lists. Values are copied
+when stored. `put_metadata_mapping(key, names, values, sequence?)` on a concept
+adds a string-valued mapping, optionally inside a single-element list. It
+copies its vectors and rejects invalid or duplicate keys. This is a limited
+structured metadata API, not a general-purpose YAML object model.
+
+The front-matter block provides `append_scalar()`, `append_sequence()` and
+`append_mapping()` for typed YAML output, and `utc_now()` for a UTC timestamp.
+The Markdown renderer's usual front-matter nodes remain available; use the
+typed operations when YAML string and list types must be preserved.
 
 The module depends on `sw_markdown` and its Java bundle. Module loading,
 MUnit execution, rendered YAML, and runtime behavior have not been verified.
@@ -58,3 +65,44 @@ are unsupported and are not detected; the caller must ensure none are present
 in the destination path or tree. Writing is not thread-safe, and the caller
 must ensure exclusive use of the destination. A concurrent creator could cause
 files to be overwritten. On error, a partial tree can remain.
+
+## Datamodel generator
+
+`sw_okf_generator` requires `sw_okf` and uses its transitive `sw_markdown`
+dependency. After the updated Markdown Java bundle is built and the module is
+loaded in an application session, create a bundle in a new directory:
+
+```magik
+okf_datamodel_generator.new({:dataset_name}, "C:\temp\datamodel-okf").generate()
+```
+
+Replace the example symbol and path with an open dataset and an appropriate
+destination. The generator resolves datasets through
+`gis_program_manager.cached_dataset()`, which checks the current context and
+can fall back to the central cache. Applications with multiple datasets of the
+same name must select the correct context. Missing datasets and metadata
+errors are reported; records are not scanned.
+
+The root index links to one concept per dataset/user collection pair, using
+`user_tables()` to exclude internal collections. Concepts contain a table of
+internal and external field names and field categories: `geometry`, `join`,
+`derived`, or `alpha` (physical non-geometry attributes, including numeric
+fields, and text joins). The `Type details` column gives the Magik value-class
+name for alpha and derived fields, with the length in parentheses for
+character strings; join result cardinality and homogeneity; or the geometry
+category. Text joins instead report `text (unbounded; text join)`: unbounded
+means no declared field-length limit, not infinite storage. Unavailable details
+are shown as `unknown`, including an unspecified string length. Non-physical
+view fields are classified by their source when needed; unsupported categories
+raise an error. Names and fields are sorted for deterministic output. Filenames
+combine the dataset and collection names, removing characters unsupported by
+the OKF writer before system filename validation. Case-insensitive collisions
+raise an error.
+Concepts include
+the dataset and collection in their descriptions, a source scope and generated
+timestamp. The generator assumes exclusive access to an ordinary destination
+path. It does not handle concurrent writers or detect symbolic links or
+Windows junctions. The destination must not already exist, and a failure can
+leave a partial tree.
+
+The generator and its MUnit tests have not been loaded or run in Smallworld.

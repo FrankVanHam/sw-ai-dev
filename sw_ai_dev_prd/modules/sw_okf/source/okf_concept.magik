@@ -26,6 +26,10 @@ $
 _pragma(classify_level=restricted, topic={okf, markdown})
 _private _method okf_concept.init(type, body)
 	# Takes ownership of the supplied document.
+	_if _not type.is_kind_of?(char16_vector) _orif type.size = 0
+	_then
+		condition.raise(:error, :string, "OKF concept type must be a non-empty string")
+	_endif
 	_if _not body.is_kind_of?(md_document)
 	_then
 		condition.raise(:error, :string, "OKF concept body must be an md_document")
@@ -54,10 +58,20 @@ $
 _pragma(classify_level=basic, topic={okf, markdown})
 _method okf_concept.put_metadata(key, value)
 	## Adds KEY and VALUE to the concept and returns _self.
-	## KEY is a restricted YAML key string. VALUE is a supported string or a
-	## simple vector of at least two supported strings. Values are copied.
-	## Duplicate keys, including type, and unsupported values raise an error.
+	## KEY is a YAML key string. VALUE is a string or simple vector of strings.
+	## Values are copied. Duplicate keys and invalid values raise an error.
 	.metadata.put(key, value)
+	_return _self
+_endmethod
+$
+
+_pragma(classify_level=basic, topic={okf, markdown})
+_method okf_concept.put_metadata_mapping(key, names, values, sequence?)
+	## Adds KEY with string mapping NAMES and VALUES and returns _self.
+	## KEY is a string; NAMES and VALUES are equal-sized simple vectors of
+	## strings. If SEQUENCE? is true the mapping is in a one-element list.
+	## Inputs are copied. Invalid or duplicate keys and values raise an error.
+	.metadata.put_mapping(key, names, values, sequence?)
 	_return _self
 _endmethod
 $

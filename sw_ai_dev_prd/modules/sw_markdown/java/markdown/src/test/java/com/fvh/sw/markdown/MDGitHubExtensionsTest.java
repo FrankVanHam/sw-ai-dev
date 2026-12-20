@@ -96,6 +96,39 @@ public class MDGitHubExtensionsTest {
     }
 
     @Test
+    public void constructedTablePreservesSpecialCharacters() {
+        MDDocument document = MDDocument._new(null);
+        MDTableBlock table = MDTableBlock._new(null);
+        MDTableHead head = MDTableHead._new(null);
+        MDTableRow header = MDTableRow._new(null);
+        MDTableCell headerCell = MDTableCell._new(null);
+        headerCell.setHeader(MagikInteropUtils.toMagikBoolean(true));
+        headerCell.appendChild(MDText._new(null, magikString("Name")));
+        header.appendChild(headerCell);
+        head.appendChild(header);
+        table.appendChild(head);
+        MDTableBody body = MDTableBody._new(null);
+        MDTableRow row = MDTableRow._new(null);
+        MDTableCell cell = MDTableCell._new(null);
+        cell.appendChild(MDText._new(null, magikString("A|B\nC")));
+        row.appendChild(cell);
+        body.appendChild(row);
+        table.appendChild(body);
+        document.appendChild(table);
+        String rendered = MagikInteropUtils.fromMagikString(
+                MDMarkdownRenderer._new(null).render(document));
+        MDTableBlock parsed = first(MDParser._new(null).parse(magikString(rendered)), MDTableBlock.class);
+        List<MDTableCell> cells = all(parsed, MDTableCell.class);
+        assertEquals(2, cells.size());
+        assertEquals("A|B\nC", MagikInteropUtils.fromMagikString(
+                ((MDText) cells.get(1).getFirstChild()).getLiteral()));
+        row.unlink();
+        rendered = MagikInteropUtils.fromMagikString(MDMarkdownRenderer._new(null).render(document));
+        parsed = first(MDParser._new(null).parse(magikString(rendered)), MDTableBlock.class);
+        assertEquals(1, all(parsed, MDTableRow.class).size());
+    }
+
+    @Test
     public void constructorsExposeExtensionNodesAndRequiredProperties() {
         List<MDNode> wrappers = List.of(
                 MDTableBlock._new(null), MDTableBody._new(null), MDTableHead._new(null),

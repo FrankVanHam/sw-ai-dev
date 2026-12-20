@@ -71,7 +71,7 @@ _private _method okf_directory.check_name(name)
 	_if _not name.is_kind_of?(char16_vector) _orif
 	    _not sw_regexp.new("[A-Za-z0-9](?:[A-Za-z0-9 _.-]*[A-Za-z0-9_-])?").matches?(name)
 	_then
-		condition.raise(:error, :string, "Unsupported OKF filename component")
+		condition.raise(:error, :string, "Unsupported OKF filename component: " + name)
 	_endif
 	_if sw_regexp.new("(?i:(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:[.].*)?|index[.]md|log[.]md)").matches?(name)
 	_then

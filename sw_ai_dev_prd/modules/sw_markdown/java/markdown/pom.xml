@@ -51,6 +51,12 @@
       <version>4.11</version>
       <scope>test</scope>
     </dependency>
+    <dependency>
+      <groupId>org.snakeyaml</groupId>
+      <artifactId>snakeyaml-engine</artifactId>
+      <version>2.7</version>
+      <scope>test</scope>
+    </dependency>
   </dependencies>
 
   <build>

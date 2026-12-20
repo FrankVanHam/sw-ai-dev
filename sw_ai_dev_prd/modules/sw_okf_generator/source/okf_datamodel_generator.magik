@@ -1,0 +1,294 @@
+#% text_encoding = iso8859_1
+_package user
+$
+
+_pragma(classify_level=basic, topic={okf, datamodel})
+## Generates an OKF bundle describing the fields of open datasets.
+def_slotted_exemplar(:okf_datamodel_generator,
+	{{:dataset_names, _unset}, {:output_directory, _unset}})
+$
+
+_pragma(classify_level=basic, topic={okf, datamodel})
+_method okf_datamodel_generator.new(dataset_names, output_directory)
+	## Returns a generator for DATASET_NAMES and OUTPUT_DIRECTORY.
+	##
+	## DATASET_NAMES is a non-empty collection of distinct dataset symbols.
+	## OUTPUT_DIRECTORY is the path of a new bundle directory. Inputs are
+	## copied. Invalid inputs raise an error.
+	_return _clone.init(dataset_names, output_directory)
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, datamodel})
+_private _method okf_datamodel_generator.init(dataset_names, output_directory)
+	_if dataset_names _is _unset _orif
+	    _not dataset_names.responds_to?(:|elements()|)
+	_then
+		condition.raise(:error, :string, "Expected a collection of dataset names")
+	_endif
+	_if _not output_directory.is_kind_of?(char16_vector) _orif output_directory.size = 0
+	_then
+		condition.raise(:error, :string, "Expected a non-empty OKF output path")
+	_endif
+	_local names << rope.new()
+	_local seen << hash_table.new()
+	_for name _over dataset_names.elements()
+	_loop
+		_if _not name.is_kind_of?(symbol) _orif seen.includes_key?(name)
+		_then
+			condition.raise(:error, :string, "Dataset names must be distinct symbols")
+		_endif
+		seen[name] << _true
+		names.add_last(name)
+	_endloop
+	_if names.size = 0
+	_then
+		condition.raise(:error, :string, "At least one dataset is required")
+	_endif
+	.dataset_names << names.as_simple_vector()
+	.output_directory << output_directory.copy()
+	_return _self
+_endmethod
+$
+
+_pragma(classify_level=basic, topic={okf, datamodel})
+_method okf_datamodel_generator.generate()
+	## Writes the datamodel bundle and returns _unset.
+	##
+	## All requested datasets must be open in the current application context.
+	## The destination must not exist. The caller must ensure exclusive access
+	## to the destination and its contents; concurrent access is not handled.
+	## Symbolic links and Windows junctions are unsupported and must not occur
+	## in the destination path. Errors propagate and a partial tree can remain.
+	_local bundle << _self.build_bundle()
+	bundle.write_new(.output_directory)
+	_return _unset
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, datamodel})
+_method okf_datamodel_generator.resolve_dataset(name)
+	## Returns the open dataset named NAME, or _unset if it is unavailable.
+	_return gis_program_manager.cached_dataset(name)
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, datamodel})
+_method okf_datamodel_generator.build_bundle()
+	## Builds and returns a bundle from the requested open datasets.
+	_local bundle << okf_bundle.new("Smallworld datamodel",
+		"Index of the links to the datasets and tables from the Smallworld datasets.")
+	bundle.put_metadata("okf_version", "0.3")
+	_local root << bundle.root_directory
+	root.generate_index()
+	_local timestamp << md_yaml_front_matter_block.new().utc_now()
+	_local sorted_names << sorted_collection.new_from(.dataset_names,
+		_proc(a, b) >> a.as_charvec() _cf b.as_charvec() _endproc)
+	_for dataset_name _over sorted_names.elements()
+	_loop
+		_local dataset << _self.resolve_dataset(dataset_name)
+		_if dataset _is _unset
+		_then
+			condition.raise(:error, :string,
+				"Dataset is not available: " + dataset_name.as_charvec())
+		_endif
+		_local unsorted << rope.new()
+		_for collection _over dataset.user_tables()
+		_loop
+			unsorted.add_last(collection)
+		_endloop
+		_local collections << sorted_collection.new_from(unsorted,
+			_proc(a, b) >> a.name.as_charvec() _cf b.name.as_charvec() _endproc)
+		_for collection _over collections.elements()
+		_loop
+			_local filename << _self.concept_filename(dataset_name, collection.name)
+			root.add_concept(filename,
+				_self.collection_concept(dataset_name, collection, timestamp))
+		_endloop
+	_endloop
+	_return bundle
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, datamodel})
+_private _method okf_datamodel_generator.concept_filename(dataset_name, collection_name)
+	# Returns a supported filename for the dataset and collection.
+	_local unsupported_chars << sw_regexp.new("[^A-Za-z0-9 _.-]")
+	_local base_name << unsupported_chars.replace_all(
+		"table-" + dataset_name.as_charvec() + "-" + collection_name.as_charvec(), "")
+	base_name << system.validate_as_file_name(base_name)
+	_return base_name + ".md"
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, datamodel})
+_method okf_datamodel_generator.collection_concept(dataset_name, collection, timestamp)
+	## Returns a concept for COLLECTION in DATASET_NAME.
+	_local dataset_text << dataset_name.as_charvec()
+	_local collection_text << collection.name.as_charvec()
+	_local label << dataset_text + " / " + collection_text
+	_local body << md_document.new()
+	_local heading << md_heading.new()
+	heading.set_level(1)
+	heading.append_child(md_text.new("Schema"))
+	body.append_child(heading)
+	_local table << md_table_block.new()
+	_local head << md_table_head.new()
+	_local header << md_table_row.new()
+	_self.add_cell(header, "Field internal name", _true)
+	_self.add_cell(header, "Field external name", _true)
+	_self.add_cell(header, "Field type", _true)
+	_self.add_cell(header, "Type details", _true)
+	head.append_child(header)
+	table.append_child(head)
+	_local table_body << md_table_body.new()
+	_local unsorted_fields << rope.new()
+	_for field _over collection.all_fields.elements()
+	_loop
+		unsorted_fields.add_last(field)
+	_endloop
+	_local fields << sorted_collection.new_from(unsorted_fields,
+		_proc(a, b) >> a.name.as_charvec() _cf b.name.as_charvec() _endproc)
+	_for field _over fields.elements()
+	_loop
+		_local external_name << field.external_name
+		_if external_name _is _unset
+		_then
+			condition.raise(:error, :string,
+				"Missing external field name for " + label + " / " + field.name.as_charvec())
+		_endif
+		_local row << md_table_row.new()
+		_self.add_cell(row, field.name.as_charvec(), _false)
+		_self.add_cell(row, external_name, _false)
+		_local category << _self.field_category(field)
+		_self.add_cell(row, category, _false)
+		_self.add_cell(row, _self.field_type_details(field, category), _false)
+		table_body.append_child(row)
+	_endloop
+	table.append_child(table_body)
+	body.append_child(table)
+	_local concept << okf_concept.new("Smallworld Collection", body)
+	concept.put_metadata("title", label)
+	concept.put_metadata("description", "Fields of dataset " + dataset_text +
+		" collection " + collection_text)
+	concept.put_metadata("tags", {"datamodel", dataset_text})
+	concept.put_metadata_mapping("sources", {"resource"},
+		{"Smallworld dataset " + dataset_text + " collection " + collection_text}, _true)
+	concept.put_metadata_mapping("generated", {"by", "at"},
+		{"sw_okf_generator/1", timestamp}, _false)
+	_return concept
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, datamodel})
+_private _method okf_datamodel_generator.field_category(field)
+	# Returns the field category, following non-physical view fields to their source.
+	_if field.is_geometry?
+	_then
+		_return "geometry"
+	_elif field.is_join?
+	_then
+		_if field.join_type _is :text
+		_then
+			_return "alpha"
+		_endif
+		_return "join"
+	_elif field.is_derived?
+	_then
+		_return "derived"
+	_elif field.is_physical?
+	_then
+		_return "alpha"
+	_elif field.is_view?
+	_then
+		_local remote_field << field.remote_fd
+		_if remote_field _is _unset
+		_then
+			condition.raise(:error, :string,
+				"Missing source descriptor for field " + field.name.as_charvec())
+		_endif
+		_return _self.field_category(remote_field)
+	_endif
+	condition.raise(:error, :string, "Unsupported field category: " + field.name.as_charvec())
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, datamodel})
+_private _method okf_datamodel_generator.field_type_details(field, category)
+	# Returns the available type details for a classified field.
+	_if field.is_join? _andif field.join_type _is :text
+	_then
+		_return "text (unbounded; text join)"
+	_elif category = "geometry"
+	_then
+		_local geometry_category << field.geom_category
+		_if geometry_category _is _unset
+		_then
+			_return "unknown"
+		_endif
+		_return geometry_category.as_charvec()
+	_elif category = "join"
+	_then
+		_local flavour << field.result_flavour
+		_local cardinality << "unknown"
+		_local homogeneity << "unknown"
+		# An unresolved flavour also makes simple_result? return false.
+		_if flavour _is :record _orif flavour _is :records _orif
+		    flavour _is :fields _orif flavour _is :text
+		_then
+			_if field.simple_result?
+			_then
+				cardinality << "single"
+			_else
+				cardinality << "multiple"
+			_endif
+		_endif
+		_if flavour _is :record _orif flavour _is :records _orif flavour _is :fields
+		_then
+			_local heterogeneous? << field.heterogeneous?
+			_if heterogeneous? _is _true
+			_then
+				homogeneity << "heterogeneous"
+			_elif heterogeneous? _is _false
+			_then
+				homogeneity << "homogeneous"
+			_endif
+		_endif
+		_return cardinality + ", " + homogeneity
+	_endif
+
+	_local type << field.type
+	_if type _is _unset
+	_then
+		_return "unknown"
+	_endif
+	_local value_class << type.class
+	_local output << internal_text_output_stream.new()
+	_if value_class _is _unset
+	_then
+		output.write("unknown")
+	_else
+		output.write(value_class.class_name.as_charvec())
+	_endif
+	_if type.is_string?
+	_then
+		_local size << type.size
+		_if size _is _unset
+		_then
+			output.write("(unknown)")
+		_else
+			output.write("(", size, ")")
+		_endif
+	_endif
+	_return output.string
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, datamodel})
+_private _method okf_datamodel_generator.add_cell(row, text, header?)
+	_local cell << md_table_cell.new()
+	cell.set_header(header?)
+	cell.append_child(md_text.new(text.as_charvec()))
+	row.append_child(cell)
+_endmethod
+$

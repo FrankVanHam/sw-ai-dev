@@ -1,0 +1,9 @@
+sw_okf_generator 1
+
+description
+	Generates OKF bundles from Smallworld application metadata.
+end
+
+requires
+	sw_okf
+end

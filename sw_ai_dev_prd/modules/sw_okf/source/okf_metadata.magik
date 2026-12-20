@@ -3,7 +3,7 @@ _package user
 $
 
 _pragma(classify_level=restricted, topic={okf, markdown})
-## Stores the currently supported subset of OKF front-matter entries.
+## Stores OKF front-matter strings, string lists and simple mappings.
 def_slotted_exemplar(:okf_metadata, {{:entries, _unset}, {:keys, _unset}})
 $
 
@@ -24,28 +24,17 @@ $
 
 _pragma(classify_level=restricted, topic={okf, markdown})
 _method okf_metadata.put(key, value)
-	## Adds a distinct key and its supported string or string-vector value.
-	_if _not key.is_kind_of?(char16_vector) _orif
-	    _not sw_regexp.new("[A-Za-z_][A-Za-z0-9_-]*").matches?(key)
-	_then
-		condition.raise(:error, :string, "Invalid OKF metadata key")
-	_endif
-	_if .keys.includes_key?(key)
-	_then
-		condition.raise(:error, :string, "Duplicate OKF metadata key: " + key)
-	_endif
-
+	## Adds a distinct key and a string or simple vector of strings.
+	_self.check_key(key)
 	_local values << rope.new()
+	_local kind
 	_if value.is_kind_of?(char16_vector)
 	_then
-		values.add_last(_self.checked_string(value))
+		kind << :scalar
+		values.add_last(value.copy())
 	_elif value.is_kind_of?(simple_vector)
 	_then
-		_if value.size < 2
-		_then
-			condition.raise(:error, :string,
-				"OKF metadata lists must contain at least two strings")
-		_endif
+		kind << :sequence
 		_for item _over value.elements()
 		_loop
 			values.add_last(_self.checked_string(item))
@@ -56,20 +45,65 @@ _method okf_metadata.put(key, value)
 
 	_local stored_key << key.copy()
 	.keys[stored_key] << _true
-	.entries.add_last({stored_key, values.as_simple_vector()})
+	.entries.add_last({stored_key, values.as_simple_vector(), kind})
 	_return _self
 _endmethod
 $
 
 _pragma(classify_level=restricted, topic={okf, markdown})
 _private _method okf_metadata.checked_string(value)
-	_if _not value.is_kind_of?(char16_vector) _orif
-	    _not sw_regexp.new("[A-Za-z](?:[A-Za-z0-9 _./-]*[A-Za-z0-9_./-])?").matches?(value) _orif
-	    sw_regexp.new("(?i:true|false|null)").matches?(value)
+	_if _not value.is_kind_of?(char16_vector)
 	_then
-		condition.raise(:error, :string, "Unsupported OKF metadata string")
+		condition.raise(:error, :string, "Expected an OKF metadata string")
 	_endif
 	_return value.copy()
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, markdown})
+_private _method okf_metadata.check_key(key)
+	_if _not key.is_kind_of?(char16_vector) _orif
+	    _not sw_regexp.new("[A-Za-z_][A-Za-z0-9_-]*").matches?(key)
+	_then
+		condition.raise(:error, :string, "Invalid OKF metadata key")
+	_endif
+	_if .keys.includes_key?(key)
+	_then
+		condition.raise(:error, :string, "Duplicate OKF metadata key: " + key)
+	_endif
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, markdown})
+_method okf_metadata.put_mapping(key, names, values, sequence?)
+	## Adds a string mapping, optionally wrapped in a one-element sequence.
+	_self.check_key(key)
+	_if _not names.is_kind_of?(simple_vector) _orif
+	    _not values.is_kind_of?(simple_vector) _orif names.size ~= values.size
+	_then
+		condition.raise(:error, :string, "Invalid OKF metadata mapping")
+	_endif
+	_local checked_names << rope.new()
+	_local checked_values << rope.new()
+	_local seen << equality_set.new()
+	_for index _over 1.upto(names.size)
+	_loop
+		_local name << _self.checked_string(names[index])
+		_if _not sw_regexp.new("[A-Za-z_][A-Za-z0-9_-]*").matches?(name) _orif
+		    seen.includes?(name)
+		_then
+			condition.raise(:error, :string, "Invalid or duplicate OKF mapping key")
+		_endif
+		seen.add(name)
+		checked_names.add_last(name)
+		checked_values.add_last(_self.checked_string(values[index]))
+	_endloop
+	_local stored_key << key.copy()
+	.keys[stored_key] << _true
+	.entries.add_last({stored_key, checked_names.as_simple_vector(),
+		_if sequence? _then >> :mapping_sequence _else >> :mapping _endif,
+		checked_values.as_simple_vector()})
+	_return _self
 _endmethod
 $
 
@@ -79,7 +113,17 @@ _method okf_metadata.front_matter()
 	_local block << md_yaml_front_matter_block.new()
 	_for entry _over .entries.elements()
 	_loop
-		block.append_child(md_yaml_front_matter_node.new(entry[1], entry[2]))
+		_local kind << entry[3]
+		_local values << entry[2]
+		_if kind _is :mapping _orif kind _is :mapping_sequence
+		_then
+			block.append_mapping(entry[1], values, entry[4], kind _is :mapping_sequence)
+		_elif kind _is :scalar
+		_then
+			block.append_scalar(entry[1], values[1])
+		_else
+			block.append_sequence(entry[1], values)
+		_endif
 	_endloop
 	_return block
 _endmethod
@@ -90,7 +134,7 @@ _method okf_metadata.scalar(key)
 	## Returns a copy of the scalar value for KEY, or _unset.
 	_for entry _over .entries.elements()
 	_loop
-		_if entry[1] = key _andif entry[2].size = 1
+		_if entry[1] = key _andif entry[3] _is :scalar
 		_then
 			_local values << entry[2]
 			_return values[1].copy()

@@ -1,0 +1,21 @@
+sw_okf_generator_test 1
+
+description
+	Tests Smallworld datamodel OKF generation.
+end
+
+requires
+	sw_okf_generator
+	munit_base
+end
+
+tests_modules
+	sw_okf_generator
+end
+
+test
+	name sw_okf_generator
+	topics munit,okf,datamodel
+	framework munit
+	args okf_datamodel_generator_test
+end

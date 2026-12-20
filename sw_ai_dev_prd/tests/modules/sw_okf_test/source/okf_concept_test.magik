@@ -24,17 +24,9 @@ _method okf_concept_test.test_front_matter_and_body()
 	_local block << document.get_first_child()
 	_self.assert_not_unset(block)
 	_self.assert_true(block.is_kind_of?(md_yaml_front_matter_block))
-	_local type_node << block.get_first_child()
-	_self.assert_not_unset(type_node)
-	_self.assert_equals("type", type_node.get_key())
-	_local values << type_node.get_values()
-	_self.assert_equals("datamodel", values[1])
-	_local title_node << type_node.get_next()
-	_self.assert_not_unset(title_node)
-	_self.assert_equals("title", title_node.get_key())
-	values << title_node.get_values()
-	_self.assert_equals("Example", values[1])
-	_self.assert_unset(title_node.get_next())
+	_self.assert_front_matter(document,
+		{"type: " + %u0022 + "datamodel" + %u0022,
+		 "title: " + %u0022 + "Example" + %u0022})
 	_local heading << block.get_next()
 	_self.assert_not_unset(heading)
 	_self.assert_true(heading.is_kind_of?(md_heading))
@@ -51,11 +43,10 @@ _method okf_concept_test.test_front_matter_and_body()
 	_local refreshed_block << refreshed.get_first_child()
 	_self.assert_not_unset(refreshed_block)
 	_self.assert_true(refreshed_block.is_kind_of?(md_yaml_front_matter_block))
-	_local description << refreshed_block.get_last_child()
-	_self.assert_not_unset(description)
-	_self.assert_equals("description", description.get_key())
-	values << description.get_values()
-	_self.assert_equals("Some description", values[1])
+	_self.assert_front_matter(refreshed,
+		{"type: " + %u0022 + "datamodel" + %u0022,
+		 "title: " + %u0022 + "Example" + %u0022,
+		 "description: " + %u0022 + "Some description" + %u0022})
 	_local refreshed_heading << refreshed_block.get_next()
 	_self.assert_not_unset(refreshed_heading)
 	_self.assert_true(refreshed_heading.is_kind_of?(md_heading))
@@ -77,13 +68,26 @@ _method okf_concept_test.test_metadata_is_snapshotted()
 	_local concept << okf_concept.new("datamodel", md_document.new())
 	concept.put_metadata("tags", tags)
 	tags[1] << "changed"
-	_local block << concept.as_document().get_first_child()
-	_local node << block.get_first_child().get_next()
-	_self.assert_not_unset(node)
-	_local values << node.get_values()
-	_self.assert_equals("first", values[1])
-	_self.assert_equals("second", values[2])
-	_self.assert_unset(block.get_next())
+	_local document << concept.as_document()
+	_self.assert_front_matter(document,
+		{"type: " + %u0022 + "datamodel" + %u0022,
+		 "tags: [" + %u0022 + "first" + %u0022 + ", " + %u0022 + "second" + %u0022 + "]"})
+	_self.assert_unset(document.get_first_child().get_next())
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, markdown})
+_method okf_concept_test.test_scalar_and_sequence_rendering()
+	## Checks string and list types, including empty and singleton lists.
+	_local concept << okf_concept.new("datamodel", md_document.new())
+	concept.put_metadata("value", "true")
+	concept.put_metadata("empty", {})
+	concept.put_metadata("single", {"one"})
+	_self.assert_front_matter(concept.as_document(),
+		{"type: " + %u0022 + "datamodel" + %u0022,
+		 "value: " + %u0022 + "true" + %u0022,
+		 "empty: []",
+		 "single: [" + %u0022 + "one" + %u0022 + "]"})
 _endmethod
 $
 
@@ -102,10 +106,10 @@ _endmethod
 $
 
 _pragma(classify_level=restricted, topic={okf, markdown})
-_method okf_concept_test.test_unrepresentable_metadata_rejected()
-	## Checks values that would change YAML type or content are rejected.
+_method okf_concept_test.test_invalid_metadata_rejected()
+	## Checks unsupported metadata values are rejected.
 	_local concept << okf_concept.new("datamodel", md_document.new())
-	_for value _over {"true", "text ", {}, {"single"}}.elements()
+	_for value _over {1, _unset, {"valid", 1}}.elements()
 	_loop
 		_local rejected? << _false
 		_try
@@ -136,5 +140,22 @@ _method okf_concept_test.test_invalid_body_rejected()
 	_endloop
 	_self.assert_true(body.get_first_child().is_kind_of?(md_paragraph))
 	_self.assert_true(body.get_last_child().is_kind_of?(md_yaml_front_matter_block))
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, markdown})
+_private _method okf_concept_test.assert_front_matter(document, expected)
+	_local rendered << md_markdown_renderer.new().render(document)
+	_local input << rendered.read_stream()
+	_protect
+		_self.assert_equals("---", input.get_line())
+		_for line _over expected.elements()
+		_loop
+			_self.assert_equals(line, input.get_line())
+		_endloop
+		_self.assert_equals("---", input.get_line())
+	_protection
+		input.close()
+	_endprotect
 _endmethod
 $

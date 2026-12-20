@@ -4,7 +4,13 @@ import com.gesmallworld.magik.commons.interop.annotations.ExemplarInstance;
 import com.gesmallworld.magik.commons.interop.annotations.MagikExemplar;
 import com.gesmallworld.magik.commons.interop.annotations.MagikMethod;
 import com.gesmallworld.magik.commons.interop.annotations.Name;
+import com.gesmallworld.magik.interop.MagikInteropUtils;
+import com.gesmallworld.magik.interop.MagikVectorUtils;
+import java.time.Instant;
+import java.util.HashSet;
+import java.util.Set;
 import org.commonmark.ext.front.matter.YamlFrontMatterBlock;
+import org.commonmark.ext.front.matter.YamlFrontMatterRawContent;
 
 @MagikExemplar(@Name("md_yaml_front_matter_block"))
 public class MDYamlFrontMatterBlock extends MDNode {
@@ -27,6 +33,94 @@ public class MDYamlFrontMatterBlock extends MDNode {
     @MagikMethod("new()")
     public static MDYamlFrontMatterBlock _new(Object self) {
         return initialiseExemplar();
+    }
+
+    @MagikMethod("append_scalar()")
+    public final void appendScalar(Object key, Object value) {
+        appendYaml(key(key) + ": " + quote(MagikInteropUtils.fromMagikString(value)));
+    }
+
+    @MagikMethod("append_sequence()")
+    public final void appendSequence(Object key, Object values) {
+        appendSequenceValues(key(key), strings(values));
+    }
+
+    void appendSequenceValues(String key, String[] items) {
+        StringBuilder text = new StringBuilder(validateKey(key)).append(": [");
+        for (int i = 0; i < items.length; i++) {
+            if (i != 0) text.append(", ");
+            text.append(quote(items[i]));
+        }
+        appendYaml(text.append(']').toString());
+    }
+
+    @MagikMethod("append_mapping()")
+    public final void appendMapping(Object key, Object keys, Object values, Object sequence) {
+        appendMappingValues(key(key), strings(keys), strings(values),
+                MagikInteropUtils.fromMagikBoolean(sequence));
+    }
+
+    void appendMappingValues(String key, String[] names, String[] entries, boolean isSequence) {
+        if (names.length != entries.length) {
+            throw new IllegalArgumentException("Mapping keys and values have different lengths");
+        }
+        StringBuilder text = new StringBuilder(validateKey(key)).append(": ");
+        if (isSequence) text.append('[');
+        text.append('{');
+        Set<String> seen = new HashSet<>();
+        for (int i = 0; i < names.length; i++) {
+            String name = validateKey(names[i]);
+            if (!seen.add(name)) throw new IllegalArgumentException("Duplicate mapping key: " + name);
+            if (i != 0) text.append(", ");
+            text.append(name).append(": ").append(quote(entries[i]));
+        }
+        text.append('}');
+        if (isSequence) text.append(']');
+        appendYaml(text.toString());
+    }
+
+    @MagikMethod("utc_now()")
+    public final Object utcNow() {
+        return MagikInteropUtils.toMagikString(Instant.now().toString());
+    }
+
+    private void appendYaml(String line) {
+        _node.appendChild(new YamlFrontMatterRawContent(line));
+    }
+
+    private static String key(Object value) {
+        return validateKey(MagikInteropUtils.fromMagikString(value));
+    }
+
+    private static String validateKey(String name) {
+        if (!name.matches("[A-Za-z_][A-Za-z0-9_-]*")) {
+            throw new IllegalArgumentException("Invalid YAML key");
+        }
+        return name;
+    }
+
+    private static String[] strings(Object value) {
+        Object[] items = MagikVectorUtils.getObjectArray(value);
+        String[] result = new String[items.length];
+        for (int i = 0; i < items.length; i++) {
+            result[i] = MagikInteropUtils.fromMagikString(items[i]);
+        }
+        return result;
+    }
+
+    private static String quote(String value) {
+        StringBuilder result = new StringBuilder("\"");
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            if (c == '"' || c == '\\') {
+                result.append('\\').append(c);
+            } else if (c < 0x20 || (c >= 0x7f && c <= 0x9f) || c == 0x2028 || c == 0x2029) {
+                result.append(String.format("\\u%04x", (int) c));
+            } else {
+                result.append(c);
+            }
+        }
+        return result.append('"').toString();
     }
 
     @Override

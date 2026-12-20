@@ -15,7 +15,7 @@ $
 _pragma(classify_level=basic, topic={okf, markdown})
 _method okf_bundle.new(title, description)
 	## Returns a new bundle with string TITLE and DESCRIPTION metadata.
-	## Unsupported metadata strings raise an error.
+	## Non-string metadata values raise an error.
 	_return _clone.init(title, description)
 _endmethod
 $
@@ -41,11 +41,7 @@ $
 _pragma(classify_level=basic, topic={okf, markdown})
 _method okf_bundle.put_metadata(key, value)
 	## Adds root index metadata KEY and VALUE and returns _self.
-	## Duplicate keys, okf_version and unsupported values raise an error.
-	_if key = "okf_version"
-	_then
-		condition.raise(:error, :string, "okf_version is not supported")
-	_endif
+	## Duplicate keys and unsupported values raise an error.
 	.metadata.put(key, value)
 	_return _self
 _endmethod

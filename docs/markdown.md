@@ -68,6 +68,14 @@ Construct these with `md_yaml_front_matter_block.new()` and
 copied; an empty vector represents a key with no values. Invalid keys or
 vectors are rejected.
 
+`md_yaml_front_matter_block` also provides `append_scalar(key, value)`,
+`append_sequence(key, values)` and
+`append_mapping(key, names, values, sequence?)` for writing YAML strings,
+lists, and string-valued mappings without losing their YAML types. A true
+`sequence?` wraps the mapping in a one-element list. Keys use the restricted
+identifier syntax `[A-Za-z_][A-Za-z0-9_-]*`. `utc_now()` returns an RFC 3339
+UTC timestamp string.
+
 Load the `sw_markdown` Magik module to read and write files:
 
 - `md_markdown.read_document_file(filename)` reads a UTF-8 text file and returns an `md_document`.
