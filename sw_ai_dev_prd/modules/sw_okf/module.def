@@ -1,0 +1,9 @@
+sw_okf 1
+
+description
+	Builds OKF concept documents and bundle directory trees.
+end
+
+requires
+	sw_markdown
+end

@@ -1,0 +1,196 @@
+#% text_encoding = iso8859_1
+_package user
+$
+
+_pragma(classify_level=restricted, topic={okf, markdown})
+## Tests OKF bundle tree construction and preflight.
+def_slotted_exemplar(:okf_bundle_test, {}, :test_case)
+$
+
+_pragma(classify_level=restricted, topic={okf, markdown})
+_method okf_bundle_test.test_root_and_nested_indexes()
+	## Checks metadata ownership and URI-encoded directory links.
+	_local bundle << okf_bundle.new("Network", "Network assets")
+	_local root << bundle.root_directory
+	_local child << root.add_directory("power assets")
+	child.add_concept("line.md", okf_concept.new("asset", _self.line_body()))
+	root.generate_index()
+	child.generate_index()
+
+	_local root_index << okf_bundle_writer.int!index_document(
+		root, bundle.int!metadata(), bundle.int!title())
+	_local block << root_index.get_first_child()
+	_self.assert_not_unset(block)
+	_self.assert_true(block.is_kind_of?(md_yaml_front_matter_block))
+	_local metadata << block.get_first_child()
+	_self.assert_not_unset(metadata)
+	_self.assert_true(metadata.is_kind_of?(md_yaml_front_matter_node))
+	_self.assert_equals("title", metadata.get_key())
+	_local heading << block.get_next()
+	_self.assert_not_unset(heading)
+	_self.assert_true(heading.is_kind_of?(md_heading))
+	_self.assert_equals(1, heading.get_level())
+	_local list << heading.get_next()
+	_self.assert_not_unset(list)
+	_self.assert_true(list.is_kind_of?(md_bullet_list))
+	_local item << list.get_first_child()
+	_self.assert_not_unset(item)
+	_local paragraph << item.get_first_child()
+	_self.assert_not_unset(paragraph)
+	_local link << paragraph.get_first_child()
+	_self.assert_not_unset(link)
+	_self.assert_true(link.is_kind_of?(md_link))
+	_self.assert_equals("power%20assets/", link.get_destination())
+
+	_local child_index << okf_bundle_writer.int!index_document(child, _unset, "power assets")
+	_local child_heading << child_index.get_first_child()
+	_self.assert_not_unset(child_heading)
+	_self.assert_true(child_heading.is_kind_of?(md_heading))
+	_local child_title << child_heading.get_first_child()
+	_self.assert_not_unset(child_title)
+	_self.assert_true(child_title.is_kind_of?(md_text))
+	_self.assert_equals("power assets", child_title.get_literal())
+	_self.assert_not_unset(child_heading.get_next())
+	_self.assert_true(child_heading.get_next().is_kind_of?(md_bullet_list))
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, markdown})
+_method okf_bundle_test.test_names_are_checked()
+	## Rejects reserved names, traversal and case-insensitive collisions.
+	_local root << okf_bundle.new("Network", "Network assets").root_directory
+	root.add_directory("Assets")
+	_for name _over {"assets", "../bad", "index.md", "CON", "file."}.elements()
+	_loop
+		_local rejected? << _false
+		_try
+			root.add_directory(name)
+		_when error
+			rejected? << _true
+		_endtry
+		_self.assert_true(rejected?)
+	_endloop
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, markdown})
+_method okf_bundle_test.test_existing_destination_rejected()
+	## Checks that an existing destination file is not overwritten.
+	_local path << system.create_temp_file("okf-existing")
+	_protect
+		_local output << external_text_output_stream.new(path, :utf8)
+		_protect
+			output.write("unchanged")
+		_protection
+			output.close()
+		_endprotect
+		_local bundle << okf_bundle.new("Network", "Network assets")
+		_local rejected? << _false
+		_try
+			bundle.write_new(path)
+		_when error
+			rejected? << _true
+		_endtry
+		_self.assert_true(rejected?)
+		_local input << external_text_input_stream.new(path, :utf8)
+		_protect
+			_self.assert_equals("unchanged", input.get_line())
+		_protection
+			input.close()
+		_endprotect
+	_protection
+		system.unlink(path)
+	_endprotect
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, markdown})
+_method okf_bundle_test.test_write_nested_bundle()
+	## Checks a three-level tree and reads front matter independently.
+	_local token << system.create_temp_file("okf-bundle")
+	_protect
+		_local parent << token + ".dir"
+		_local path << system.pathname_down(parent, "bundle")
+		_local assets_path << system.pathname_down(path, "assets")
+		_local electrical_path << system.pathname_down(assets_path, "electrical")
+		_local root_index << system.pathname_down(path, "index.md")
+		_local assets_index << system.pathname_down(assets_path, "index.md")
+		_local electrical_index << system.pathname_down(electrical_path, "index.md")
+		_local concept_path << system.pathname_down(electrical_path, "line.md")
+		_if system.file_exists?(parent)
+		_then
+			condition.raise(:error, :string, "Temporary OKF test directory exists")
+		_endif
+		system.mkdir(parent)
+		_protect
+			_local bundle << okf_bundle.new("Network", "Network assets")
+			_local root << bundle.root_directory
+			_local assets << root.add_directory("assets")
+			_local electrical << assets.add_directory("electrical")
+			electrical.add_concept("line.md", okf_concept.new("asset", _self.line_body()))
+			root.generate_index()
+			assets.generate_index()
+			electrical.generate_index()
+			bundle.write_new(path)
+
+			_self.assert_true(system.file_exists?(concept_path))
+			_self.assert_first_lines(root_index, {"---", "title: Network",
+				"description: Network assets", "---"})
+			_self.assert_first_lines(assets_index, {"# assets"})
+			_self.assert_first_lines(electrical_index, {"# electrical"})
+			_self.assert_first_lines(concept_path, {"---", "type: asset", "---"})
+			_local written << md_markdown.read_document_file(concept_path)
+			_local front_matter << written.get_first_child()
+			_self.assert_not_unset(front_matter)
+			_self.assert_true(front_matter.is_kind_of?(md_yaml_front_matter_block))
+			_local heading << front_matter.get_next()
+			_self.assert_not_unset(heading)
+			_self.assert_true(heading.is_kind_of?(md_heading))
+			_self.assert_equals(1, heading.get_level())
+			_local title << heading.get_first_child()
+			_self.assert_not_unset(title)
+			_self.assert_true(title.is_kind_of?(md_text))
+			_self.assert_equals("Line", title.get_literal())
+			_self.assert_unset(heading.get_next())
+		_protection
+			_if system.file_exists?(concept_path) _then system.unlink(concept_path) _endif
+			_if system.file_exists?(electrical_index) _then system.unlink(electrical_index) _endif
+			_if system.file_exists?(electrical_path) _then system.rmdir(electrical_path) _endif
+			_if system.file_exists?(assets_index) _then system.unlink(assets_index) _endif
+			_if system.file_exists?(assets_path) _then system.rmdir(assets_path) _endif
+			_if system.file_exists?(root_index) _then system.unlink(root_index) _endif
+			_if system.file_exists?(path) _then system.rmdir(path) _endif
+			system.rmdir(parent)
+		_endprotect
+	_protection
+		system.unlink(token)
+	_endprotect
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, markdown})
+_private _method okf_bundle_test.assert_first_lines(path, expected)
+	# Reads generated UTF-8 output without using the Markdown parser.
+	_local input << external_text_input_stream.new(path, :utf8)
+	_protect
+		_for line _over expected.elements()
+		_loop
+			_self.assert_equals(line, input.get_line())
+		_endloop
+	_protection
+		input.close()
+	_endprotect
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, markdown})
+_private _method okf_bundle_test.line_body()
+	# Builds a concept body using Markdown nodes.
+	_local body << md_document.new()
+	_local heading << md_heading.new()
+	heading.set_level(1)
+	heading.append_child(md_text.new("Line"))
+	body.append_child(heading)
+	_return body
+_endmethod
+$

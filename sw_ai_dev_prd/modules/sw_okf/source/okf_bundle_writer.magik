@@ -1,0 +1,140 @@
+#% text_encoding = iso8859_1
+_package user
+$
+
+_pragma(classify_level=restricted, topic={okf, markdown})
+## Writes a new OKF bundle directory tree.
+##
+## Writing is not thread-safe. The caller must ensure exclusive use of the
+## destination. Windows junctions and symbolic links are not supported or
+## detected; the caller must ensure all directories involved are ordinary.
+def_slotted_exemplar(:okf_bundle_writer, {})
+$
+
+_pragma(classify_level=restricted, topic={okf, markdown})
+_method okf_bundle_writer.write_new(bundle, path)
+	## Writes BUNDLE to a new directory PATH and returns _unset.
+	## Writing is not thread-safe. The caller must ensure exclusive use of
+	## PATH and its contents. Windows junctions and symbolic links are not
+	## supported or detected; the caller must ensure all directories are
+	## ordinary. Errors propagate and a partial tree can remain.
+	_if _not path.is_kind_of?(char16_vector) _orif path.size = 0
+	_then
+		condition.raise(:error, :string, "OKF destination must be a non-empty path")
+	_endif
+	_if system.file_exists?(path)
+	_then
+		condition.raise(:error, :string, "OKF destination already exists: " + path)
+	_endif
+	_self.preflight(bundle.root_directory, bundle.int!metadata(), bundle.int!title(), rope.new())
+	_self.write_tree(bundle.root_directory, path, bundle.int!metadata(), bundle.int!title())
+	_return _unset
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, markdown})
+_private _method okf_bundle_writer.preflight(directory, metadata, heading, active)
+	_for ancestor _over active.elements()
+	_loop
+		_if ancestor _is directory
+		_then
+			condition.raise(:error, :string, "Cycle in OKF directory tree")
+		_endif
+	_endloop
+	active.add_last(directory)
+	_if directory.int!index?()
+	_then
+		_self.int!index_document(directory, metadata, heading)
+	_endif
+	_local entries << directory.int!entries()
+	_for entry _over entries.elements()
+	_loop
+		_local value << entry[2]
+		_if value.is_kind_of?(okf_directory)
+		_then
+			_self.preflight(value, _unset, entry[1], active)
+		_else
+			value.as_document()
+		_endif
+	_endloop
+	active.remove_last()
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, markdown})
+_private _method okf_bundle_writer.write_tree(directory, path, metadata, heading)
+	system.mkdir(path)
+	_if directory.int!index?()
+	_then
+		md_markdown.write_document_file(
+			system.pathname_down(path, "index.md"),
+			_self.int!index_document(directory, metadata, heading))
+	_endif
+	_local entries << directory.int!entries()
+	_for entry _over entries.elements()
+	_loop
+		_local value << entry[2]
+		_local child_path << system.pathname_down(path, entry[1])
+		_if value.is_kind_of?(okf_directory)
+		_then
+			_self.write_tree(value, child_path, _unset, entry[1])
+		_else
+			md_markdown.write_document_file(child_path, value.as_document())
+		_endif
+	_endloop
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, markdown})
+_method okf_bundle_writer.int!index_document(directory, metadata, heading)
+	## Builds an index document for the bundle writer.
+	_local document << md_document.new()
+	_if metadata _isnt _unset
+	_then
+		document.append_child(metadata.front_matter())
+	_endif
+	_local title << md_heading.new()
+	title.set_level(1)
+	title.append_child(md_text.new(heading))
+	document.append_child(title)
+
+	_local entries << directory.int!entries()
+	_if entries.size > 0
+	_then
+		_local list << md_bullet_list.new()
+		list.set_tight(_true)
+		list.set_marker("-")
+		_for entry _over entries.elements()
+		_loop
+			_local name << entry[1]
+			_local value << entry[2]
+			_local label << name
+			_local destination << magik_url.encode(name, :path)
+			_local description << _unset
+			_if value.is_kind_of?(okf_directory)
+			_then
+				destination << destination + "/"
+			_else
+				_local concept_title << value.int!metadata_scalar("title")
+				_if concept_title _isnt _unset
+				_then label << concept_title
+				_endif
+				description << value.int!metadata_scalar("description")
+			_endif
+			_local link << md_link.new()
+			link.set_destination(destination)
+			link.append_child(md_text.new(label))
+			_local paragraph << md_paragraph.new()
+			paragraph.append_child(link)
+			_if description _isnt _unset
+			_then paragraph.append_child(md_text.new(" - " + description))
+			_endif
+			_local item << md_list_item.new()
+			item.append_child(paragraph)
+			list.append_child(item)
+		_endloop
+		document.append_child(list)
+	_endif
+	_return document
+_endmethod
+$

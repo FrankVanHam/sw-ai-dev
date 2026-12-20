@@ -1,0 +1,86 @@
+#% text_encoding = iso8859_1
+_package user
+$
+
+_pragma(classify_level=basic, topic={okf, markdown})
+## Builds an OKF concept document from metadata and a Markdown document body.
+##
+## The supplied document is transferred to the concept and is not copied.
+## The currently supported metadata subset is documented in docs/okf.md.
+## This exemplar does not write files or create bundles.
+def_slotted_exemplar(:okf_concept,
+	{{:metadata, _unset}, {:body, _unset}, {:front_matter, _unset}})
+$
+
+_pragma(classify_level=basic, topic={okf, markdown})
+_method okf_concept.new(type, body)
+	## Returns a new concept with TYPE and BODY.
+	## TYPE must be a non-empty supported metadata string. BODY must be a
+	## standalone md_document without front matter. Ownership of BODY is
+	## transferred to the concept; callers must not modify it afterwards.
+	## Invalid inputs raise an error.
+	_return _clone.init(type, body)
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, markdown})
+_private _method okf_concept.init(type, body)
+	# Takes ownership of the supplied document.
+	_if _not body.is_kind_of?(md_document)
+	_then
+		condition.raise(:error, :string, "OKF concept body must be an md_document")
+	_endif
+	_if body.get_parent() _isnt _unset
+	_then
+		condition.raise(:error, :string, "OKF concept body must be a standalone document")
+	_endif
+	_local node << body.get_first_child()
+	_while node _isnt _unset
+	_loop
+		_if node.is_kind_of?(md_yaml_front_matter_block)
+		_then
+			condition.raise(:error, :string, "OKF concept body must not contain front matter")
+		_endif
+		node << node.get_next()
+	_endloop
+	.metadata << okf_metadata.new()
+	_self.put_metadata("type", type)
+	.body << body
+	.front_matter << _unset
+	_return _self
+_endmethod
+$
+
+_pragma(classify_level=basic, topic={okf, markdown})
+_method okf_concept.put_metadata(key, value)
+	## Adds KEY and VALUE to the concept and returns _self.
+	## KEY is a restricted YAML key string. VALUE is a supported string or a
+	## simple vector of at least two supported strings. Values are copied.
+	## Duplicate keys, including type, and unsupported values raise an error.
+	.metadata.put(key, value)
+	_return _self
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, markdown})
+_method okf_concept.int!metadata_scalar(key)
+	## Returns the supported scalar for KEY, or _unset.
+	_return .metadata.scalar(key)
+_endmethod
+$
+
+_pragma(classify_level=basic, topic={okf, markdown})
+_method okf_concept.as_document()
+	## Returns the concept-owned md_document with current YAML front matter.
+	## The returned document is the supplied BODY, not a copy. Each call
+	## refreshes its front matter; callers must not modify the document.
+	_local block << .metadata.front_matter()
+	.body.prepend_child(block)
+	_if .front_matter _isnt _unset
+	_then
+		.front_matter.unlink()
+	_endif
+	.front_matter << block
+	_return .body
+_endmethod
+$

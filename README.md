@@ -8,3 +8,6 @@ To inform your agent about skills required for Smallworld magik development, add
 
 # Markdown
 The Smallworld module sw_markdown provides tools to read and write markdown files. [Markdown](docs/markdown.md)
+
+# OKF
+The incomplete sw_okf module builds concept documents and bundle trees. [OKF](docs/okf.md)

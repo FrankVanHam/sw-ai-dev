@@ -1,0 +1,107 @@
+#% text_encoding = iso8859_1
+_package user
+$
+
+_pragma(classify_level=basic, topic={okf, markdown})
+## Represents a directory inside one OKF bundle.
+##
+## Child directories are created by add_directory(), not attached from
+## another bundle. Index creation is explicit.
+def_slotted_exemplar(:okf_directory,
+	{{:entries, _unset}, {:names, _unset}, {:index?, _false}})
+$
+
+_pragma(classify_level=restricted, topic={okf, markdown})
+_method okf_directory.new()
+	## Returns an empty directory for use by a bundle.
+	_return _clone.init()
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, markdown})
+_private _method okf_directory.init()
+	.entries << rope.new()
+	.names << equality_hash_table.new()
+	.index? << _false
+	_return _self
+_endmethod
+$
+
+_pragma(classify_level=basic, topic={okf, markdown})
+_method okf_directory.add_directory(name)
+	## Creates, attaches and returns a child okf_directory named NAME.
+	## NAME is a single supported filename component. Invalid or colliding
+	## names raise an error.
+	_self.check_name(name)
+	_local child << okf_directory.new()
+	_self.attach(name, child)
+	_return child
+_endmethod
+$
+
+_pragma(classify_level=basic, topic={okf, markdown})
+_method okf_directory.add_concept(filename, concept)
+	## Adds CONCEPT under FILENAME and returns _self.
+	## CONCEPT must be an okf_concept and FILENAME a supported, non-reserved
+	## component ending in .md. Invalid or colliding names raise an error.
+	_self.check_name(filename)
+	_if _not sw_regexp.new(".*[.]md").matches?(filename)
+	_then
+		condition.raise(:error, :string, "OKF concept filename must end in .md")
+	_endif
+	_if _not concept.is_kind_of?(okf_concept)
+	_then
+		condition.raise(:error, :string, "Expected an okf_concept")
+	_endif
+	_self.attach(filename, concept)
+	_return _self
+_endmethod
+$
+
+_pragma(classify_level=basic, topic={okf, markdown})
+_method okf_directory.generate_index()
+	## Requests an index for this directory and returns _self.
+	.index? << _true
+	_return _self
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, markdown})
+_private _method okf_directory.check_name(name)
+	_if _not name.is_kind_of?(char16_vector) _orif
+	    _not sw_regexp.new("[A-Za-z0-9](?:[A-Za-z0-9 _.-]*[A-Za-z0-9_-])?").matches?(name)
+	_then
+		condition.raise(:error, :string, "Unsupported OKF filename component")
+	_endif
+	_if sw_regexp.new("(?i:(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:[.].*)?|index[.]md|log[.]md)").matches?(name)
+	_then
+		condition.raise(:error, :string, "Reserved OKF filename component: " + name)
+	_endif
+	_if .names.includes_key?(name.uppercase)
+	_then
+		condition.raise(:error, :string, "Colliding OKF filename component: " + name)
+	_endif
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, markdown})
+_private _method okf_directory.attach(name, value)
+	_local stored_name << name.copy()
+	.names[stored_name.uppercase] << _true
+	.entries.add_last({stored_name, value})
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, markdown})
+_method okf_directory.int!entries()
+	## Returns internal entries for the bundle writer.
+	_return .entries
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, markdown})
+_method okf_directory.int!index?()
+	## Returns whether an index was requested.
+	_return .index?
+_endmethod
+$

@@ -1,0 +1,140 @@
+#% text_encoding = iso8859_1
+_package user
+$
+
+_pragma(classify_level=restricted, topic={okf, markdown})
+## Tests OKF concept document construction.
+def_slotted_exemplar(:okf_concept_test, {}, :test_case)
+$
+
+_pragma(classify_level=restricted, topic={okf, markdown})
+_method okf_concept_test.test_front_matter_and_body()
+	## Checks constructed nodes survive repeated front-matter refreshes.
+	_local body << md_document.new()
+	_local body_heading << md_heading.new()
+	body_heading.set_level(2)
+	body_heading.append_child(md_text.new("Heading"))
+	body.append_child(body_heading)
+	_local body_paragraph << md_paragraph.new()
+	body_paragraph.append_child(md_text.new("Content"))
+	body.append_child(body_paragraph)
+	_local concept << okf_concept.new("datamodel", body)
+	concept.put_metadata("title", "Example")
+	_local document << concept.as_document()
+	_local block << document.get_first_child()
+	_self.assert_not_unset(block)
+	_self.assert_true(block.is_kind_of?(md_yaml_front_matter_block))
+	_local type_node << block.get_first_child()
+	_self.assert_not_unset(type_node)
+	_self.assert_equals("type", type_node.get_key())
+	_local values << type_node.get_values()
+	_self.assert_equals("datamodel", values[1])
+	_local title_node << type_node.get_next()
+	_self.assert_not_unset(title_node)
+	_self.assert_equals("title", title_node.get_key())
+	values << title_node.get_values()
+	_self.assert_equals("Example", values[1])
+	_self.assert_unset(title_node.get_next())
+	_local heading << block.get_next()
+	_self.assert_not_unset(heading)
+	_self.assert_true(heading.is_kind_of?(md_heading))
+	_self.assert_equals(2, heading.get_level())
+	_self.assert_equals("Heading", heading.get_first_child().get_literal())
+	_local paragraph << heading.get_next()
+	_self.assert_not_unset(paragraph)
+	_self.assert_true(paragraph.is_kind_of?(md_paragraph))
+	_self.assert_equals("Content", paragraph.get_first_child().get_literal())
+	_self.assert_unset(paragraph.get_next())
+
+	concept.put_metadata("description", "Some description")
+	_local refreshed << concept.as_document()
+	_local refreshed_block << refreshed.get_first_child()
+	_self.assert_not_unset(refreshed_block)
+	_self.assert_true(refreshed_block.is_kind_of?(md_yaml_front_matter_block))
+	_local description << refreshed_block.get_last_child()
+	_self.assert_not_unset(description)
+	_self.assert_equals("description", description.get_key())
+	values << description.get_values()
+	_self.assert_equals("Some description", values[1])
+	_local refreshed_heading << refreshed_block.get_next()
+	_self.assert_not_unset(refreshed_heading)
+	_self.assert_true(refreshed_heading.is_kind_of?(md_heading))
+	_self.assert_equals(2, refreshed_heading.get_level())
+	_self.assert_equals("Heading", refreshed_heading.get_first_child().get_literal())
+	_local refreshed_paragraph << refreshed_heading.get_next()
+	_self.assert_not_unset(refreshed_paragraph)
+	_self.assert_true(refreshed_paragraph.is_kind_of?(md_paragraph))
+	_self.assert_equals("Content", refreshed_paragraph.get_first_child().get_literal())
+	_self.assert_unset(refreshed_paragraph.get_next())
+	_self.assert_true(body.get_first_child().is_kind_of?(md_yaml_front_matter_block))
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, markdown})
+_method okf_concept_test.test_metadata_is_snapshotted()
+	## Checks later mutation of a caller's vector cannot alter the document.
+	_local tags << {"first", "second"}
+	_local concept << okf_concept.new("datamodel", md_document.new())
+	concept.put_metadata("tags", tags)
+	tags[1] << "changed"
+	_local block << concept.as_document().get_first_child()
+	_local node << block.get_first_child().get_next()
+	_self.assert_not_unset(node)
+	_local values << node.get_values()
+	_self.assert_equals("first", values[1])
+	_self.assert_equals("second", values[2])
+	_self.assert_unset(block.get_next())
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, markdown})
+_method okf_concept_test.test_duplicate_key_rejected()
+	## Checks that type cannot be replaced.
+	_local rejected? << _false
+	_local concept << okf_concept.new("datamodel", md_document.new())
+	_try
+		concept.put_metadata("type", "other")
+	_when error
+		rejected? << _true
+	_endtry
+	_self.assert_true(rejected?)
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, markdown})
+_method okf_concept_test.test_unrepresentable_metadata_rejected()
+	## Checks values that would change YAML type or content are rejected.
+	_local concept << okf_concept.new("datamodel", md_document.new())
+	_for value _over {"true", "text ", {}, {"single"}}.elements()
+	_loop
+		_local rejected? << _false
+		_try
+			concept.put_metadata("value", value)
+		_when error
+			rejected? << _true
+		_endtry
+		_self.assert_true(rejected?)
+	_endloop
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, markdown})
+_method okf_concept_test.test_invalid_body_rejected()
+	## Rejects a string and a document containing existing front matter.
+	_local body << md_document.new()
+	body.append_child(md_paragraph.new())
+	body.append_child(md_yaml_front_matter_block.new())
+	_for invalid _over {"Markdown text", body}.elements()
+	_loop
+		_local rejected? << _false
+		_try
+			okf_concept.new("datamodel", invalid)
+		_when error
+			rejected? << _true
+		_endtry
+		_self.assert_true(rejected?)
+	_endloop
+	_self.assert_true(body.get_first_child().is_kind_of?(md_paragraph))
+	_self.assert_true(body.get_last_child().is_kind_of?(md_yaml_front_matter_block))
+_endmethod
+$

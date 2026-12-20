@@ -1,0 +1,77 @@
+#% text_encoding = iso8859_1
+_package user
+$
+
+_pragma(classify_level=basic, topic={okf, markdown})
+## Owns one OKF bundle root and its directory tree.
+##
+## Writing is not thread-safe. The caller must ensure exclusive use of the
+## destination. Windows junctions and symbolic links are not supported or
+## detected; the caller must ensure all directories involved are ordinary.
+def_slotted_exemplar(:okf_bundle,
+	{{:root_directory, _unset}, {:metadata, _unset}, {:title, _unset}})
+$
+
+_pragma(classify_level=basic, topic={okf, markdown})
+_method okf_bundle.new(title, description)
+	## Returns a new bundle with string TITLE and DESCRIPTION metadata.
+	## Unsupported metadata strings raise an error.
+	_return _clone.init(title, description)
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, markdown})
+_private _method okf_bundle.init(title, description)
+	.metadata << okf_metadata.new()
+	.metadata.put("title", title)
+	.metadata.put("description", description)
+	.title << title.copy()
+	.root_directory << okf_directory.new()
+	_return _self
+_endmethod
+$
+
+_pragma(classify_level=basic, topic={okf, markdown})
+_method okf_bundle.root_directory
+	## Returns the root okf_directory owned by this bundle.
+	_return .root_directory
+_endmethod
+$
+
+_pragma(classify_level=basic, topic={okf, markdown})
+_method okf_bundle.put_metadata(key, value)
+	## Adds root index metadata KEY and VALUE and returns _self.
+	## Duplicate keys, okf_version and unsupported values raise an error.
+	_if key = "okf_version"
+	_then
+		condition.raise(:error, :string, "okf_version is not supported")
+	_endif
+	.metadata.put(key, value)
+	_return _self
+_endmethod
+$
+
+_pragma(classify_level=basic, topic={okf, markdown})
+_method okf_bundle.write_new(directory_path)
+	## Writes this bundle to the new DIRECTORY_PATH and returns _unset.
+	## Writing is not thread-safe. The caller must ensure exclusive use of the
+	## destination and its contents. Windows junctions and symbolic links are
+	## not supported or detected; the caller must ensure all directories are
+	## ordinary. Errors propagate; a partial tree can remain.
+	_return okf_bundle_writer.write_new(_self, directory_path)
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, markdown})
+_method okf_bundle.int!metadata()
+	## Returns the internal root metadata for the bundle writer.
+	_return .metadata
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, markdown})
+_method okf_bundle.int!title()
+	## Returns the internal title for the bundle writer.
+	_return .title
+_endmethod
+$

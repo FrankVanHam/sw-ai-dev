@@ -1,0 +1,101 @@
+#% text_encoding = iso8859_1
+_package user
+$
+
+_pragma(classify_level=restricted, topic={okf, markdown})
+## Stores the currently supported subset of OKF front-matter entries.
+def_slotted_exemplar(:okf_metadata, {{:entries, _unset}, {:keys, _unset}})
+$
+
+_pragma(classify_level=restricted, topic={okf, markdown})
+_method okf_metadata.new()
+	## Returns an empty metadata collection.
+	_return _clone.init()
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, markdown})
+_private _method okf_metadata.init()
+	.entries << rope.new()
+	.keys << equality_hash_table.new()
+	_return _self
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, markdown})
+_method okf_metadata.put(key, value)
+	## Adds a distinct key and its supported string or string-vector value.
+	_if _not key.is_kind_of?(char16_vector) _orif
+	    _not sw_regexp.new("[A-Za-z_][A-Za-z0-9_-]*").matches?(key)
+	_then
+		condition.raise(:error, :string, "Invalid OKF metadata key")
+	_endif
+	_if .keys.includes_key?(key)
+	_then
+		condition.raise(:error, :string, "Duplicate OKF metadata key: " + key)
+	_endif
+
+	_local values << rope.new()
+	_if value.is_kind_of?(char16_vector)
+	_then
+		values.add_last(_self.checked_string(value))
+	_elif value.is_kind_of?(simple_vector)
+	_then
+		_if value.size < 2
+		_then
+			condition.raise(:error, :string,
+				"OKF metadata lists must contain at least two strings")
+		_endif
+		_for item _over value.elements()
+		_loop
+			values.add_last(_self.checked_string(item))
+		_endloop
+	_else
+		condition.raise(:error, :string, "Unsupported OKF metadata value")
+	_endif
+
+	_local stored_key << key.copy()
+	.keys[stored_key] << _true
+	.entries.add_last({stored_key, values.as_simple_vector()})
+	_return _self
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, markdown})
+_private _method okf_metadata.checked_string(value)
+	_if _not value.is_kind_of?(char16_vector) _orif
+	    _not sw_regexp.new("[A-Za-z](?:[A-Za-z0-9 _./-]*[A-Za-z0-9_./-])?").matches?(value) _orif
+	    sw_regexp.new("(?i:true|false|null)").matches?(value)
+	_then
+		condition.raise(:error, :string, "Unsupported OKF metadata string")
+	_endif
+	_return value.copy()
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, markdown})
+_method okf_metadata.front_matter()
+	## Returns a new Markdown front-matter block containing the entries.
+	_local block << md_yaml_front_matter_block.new()
+	_for entry _over .entries.elements()
+	_loop
+		block.append_child(md_yaml_front_matter_node.new(entry[1], entry[2]))
+	_endloop
+	_return block
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, markdown})
+_method okf_metadata.scalar(key)
+	## Returns a copy of the scalar value for KEY, or _unset.
+	_for entry _over .entries.elements()
+	_loop
+		_if entry[1] = key _andif entry[2].size = 1
+		_then
+			_local values << entry[2]
+			_return values[1].copy()
+		_endif
+	_endloop
+	_return _unset
+_endmethod
+$
