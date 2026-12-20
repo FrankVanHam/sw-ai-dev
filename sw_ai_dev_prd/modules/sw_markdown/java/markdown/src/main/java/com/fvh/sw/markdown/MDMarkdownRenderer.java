@@ -5,6 +5,8 @@ import com.gesmallworld.magik.commons.interop.annotations.MagikExemplar;
 import com.gesmallworld.magik.commons.interop.annotations.MagikMethod;
 import com.gesmallworld.magik.commons.interop.annotations.Name;
 import com.gesmallworld.magik.interop.MagikInteropUtils;
+import java.util.List;
+import org.commonmark.ext.front.matter.YamlFrontMatterExtension;
 import org.commonmark.ext.github.GitHubExtensions;
 import org.commonmark.renderer.markdown.MarkdownRenderer;
 
@@ -13,7 +15,10 @@ public class MDMarkdownRenderer {
     private final MarkdownRenderer _renderer;
 
     public MDMarkdownRenderer() {
-        _renderer = MarkdownRenderer.builder().extensions(GitHubExtensions.create()).build();
+        _renderer = MarkdownRenderer.builder()
+                .extensions(GitHubExtensions.create())
+                .extensions(List.of(YamlFrontMatterExtension.create()))
+                .build();
     }
 
     @ExemplarInstance

@@ -43,7 +43,7 @@ public class MDNodeTest {
                 MDTableHead.class, MDTableRow.class, MDTableCell.class,
                 MDStrikethrough.class, MDTaskListItemMarker.class, MDAlert.class,
                 MDAlertTitle.class, MDFootnoteDefinition.class, MDFootnoteReference.class,
-                MDInlineFootnote.class);
+                MDInlineFootnote.class, MDYamlFrontMatterBlock.class, MDYamlFrontMatterNode.class);
 
         for (Class<? extends MDNode> wrapper : wrappers) {
             for (Method operation : MDNode.class.getDeclaredMethods()) {

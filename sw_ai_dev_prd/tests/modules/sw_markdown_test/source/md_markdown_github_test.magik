@@ -33,6 +33,57 @@ _endmethod
 $
 
 _pragma(classify_level=restricted, topic={stream, markdown})
+_method md_markdown_test.test_yaml_front_matter_round_trip()
+	## Checks typed metadata, editing, and rendering through the Java API.
+	_local markdown << "---" + %newline + "title: Example" + %newline +
+		"tags:" + %newline + "  - one" + %newline + "  - two" + %newline +
+		"---" + %newline + %newline + "# Heading" + %newline
+	_local parser << md_parser.new()
+	_local document << parser.parse(markdown)
+	_local block << document.get_first_child()
+	_self.assert_not_unset(block)
+	_self.assert_true(block.is_kind_of?(md_yaml_front_matter_block))
+	_local title << block.get_first_child()
+	_self.assert_not_unset(title)
+	_self.assert_true(title.is_kind_of?(md_yaml_front_matter_node))
+	_self.assert_equals("title", title.get_key())
+	_local values << title.get_values()
+	_self.assert_equals("Example", values[1])
+	_local tags << title.get_next()
+	_self.assert_not_unset(tags)
+	_self.assert_equals("tags", tags.get_key())
+	values << tags.get_values()
+	_self.assert_equals("one", values[1])
+	_self.assert_equals("two", values[2])
+	tags.set_key("topics")
+	values << {"markdown", "yaml"}
+	tags.set_values(values)
+	values[1] << "changed"
+	_local returned_values << tags.get_values()
+	_self.assert_equals("markdown", returned_values[1])
+	returned_values[1] << "changed"
+	returned_values << tags.get_values()
+	_self.assert_equals("markdown", returned_values[1])
+	_local rendered << md_markdown_renderer.new().render(document)
+	_local copy << parser.parse(rendered).get_first_child().get_first_child().get_next()
+	_self.assert_not_unset(copy)
+	_self.assert_equals("topics", copy.get_key())
+	values << copy.get_values()
+	_self.assert_equals("markdown", values[1])
+	_self.assert_equals("yaml", values[2])
+
+	_local constructed_block << md_yaml_front_matter_block.new()
+	_local constructed_node << md_yaml_front_matter_node.new("key", {"value"})
+	constructed_block.append_child(constructed_node)
+	values << constructed_block.get_first_child().get_values()
+	_self.assert_equals("value", values[1])
+	constructed_node.set_values({})
+	values << constructed_node.get_values()
+	_self.assert_equals(0, values.size)
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={stream, markdown})
 _method md_markdown_test.test_github_extensions_round_trip()
 	## Checks the default parser and renderer on all GitHub preset features.
 	_local markdown << "| Name | Score |" + %newline +

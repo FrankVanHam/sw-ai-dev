@@ -15,7 +15,7 @@ by `getNode()`:
 
 - Navigation: `get_next()`, `get_previous()`, `get_first_child()`,
   `get_last_child()`, and `get_parent()`. Missing nodes return `_unset`.
-  Results use type-specific wrappers for built-in and supported GitHub extension
+  Results use type-specific wrappers for built-in, supported GitHub and YAML front matter extension
   nodes; other extension nodes use a generic `md_node` wrapper.
   Wrappers reference the existing nodes, not copies; navigation may create a
   new wrapper for the same underlying node.
@@ -58,6 +58,16 @@ Their public properties use the same snake-case convention as core nodes.
 Table cell alignment accepts and returns `:left`, `:center`, `:right`, or
 `_unset`; other values are rejected.
 
+The parser and renderer also enable the YAML front matter extension by default.
+It supports CommonMark's YAML-like subset, not arbitrary YAML. A parsed
+`md_yaml_front_matter_block` contains `md_yaml_front_matter_node` children.
+Construct these with `md_yaml_front_matter_block.new()` and
+`md_yaml_front_matter_node.new(key, values)`, where `key` is a string and
+`values` is a simple vector of strings. Nodes provide `get_key()`,
+`set_key(key)`, `get_values()`, and `set_values(values)`. Value vectors are
+copied; an empty vector represents a key with no values. Invalid keys or
+vectors are rejected.
+
 Load the `sw_markdown` Magik module to read and write files:
 
 - `md_markdown.read_document_file(filename)` reads a UTF-8 text file and returns an `md_document`.
@@ -65,7 +75,7 @@ Load the `sw_markdown` Magik module to read and write files:
 
 The module requires the `com.fvh.sw.markdown.markdown` Java bundle, which provides
 the parser, document, and renderer exemplars. Its CommonMark, GitHub extension,
-and autolink dependency bundles must also be available in the product's `libs`
+YAML front matter extension, and autolink dependency bundles must also be available in the product's `libs`
 directory for OSGi resolution.
 
 ## Magik unit tests
@@ -102,4 +112,4 @@ their temporary files, including on failure.
 - Install the Smallworld common java file in the local maven repository. As example:
 '''mvn install:install-file -Dfile=C:\Applications\Smallworld\5.3.6.1\electric_office\core\libs\com.gesmallworld.magik.commons-5.3.6.1-80.jar -DgroupId=sw.magik.local -DartifactId=commons -Dversion=5.3.6.1-80 -Dpackaging=jar'''
 - Keep the trailing `*` in the bundle plugin's `Import-Package` instruction so required Java package imports are also detected automatically.
-- Run `build.bat` in `sw_markdown_prd\java\markdown` to build the JAR and copy it and the CommonMark and autolink runtime dependency JARs into `sw_markdown_prd\libs`.
+- Run `mvn package` in `sw_ai_dev_prd\modules\sw_markdown\java\markdown` to build the JAR and copy it and the CommonMark and autolink runtime dependency JARs into `sw_ai_dev_prd\libs`.

@@ -4,6 +4,8 @@ import com.gesmallworld.magik.interop.MagikInteropUtils;
 import org.commonmark.ext.footnotes.FootnoteDefinition;
 import org.commonmark.ext.footnotes.FootnoteReference;
 import org.commonmark.ext.footnotes.InlineFootnote;
+import org.commonmark.ext.front.matter.YamlFrontMatterBlock;
+import org.commonmark.ext.front.matter.YamlFrontMatterNode;
 import org.commonmark.ext.gfm.alerts.Alert;
 import org.commonmark.ext.gfm.alerts.AlertTitle;
 import org.commonmark.ext.gfm.strikethrough.Strikethrough;
@@ -143,6 +145,8 @@ public class MDNode {
         if (node instanceof FootnoteDefinition) return new MDFootnoteDefinition((FootnoteDefinition) node);
         if (node instanceof FootnoteReference) return new MDFootnoteReference((FootnoteReference) node);
         if (node instanceof InlineFootnote) return new MDInlineFootnote((InlineFootnote) node);
+        if (node instanceof YamlFrontMatterBlock) return new MDYamlFrontMatterBlock((YamlFrontMatterBlock) node);
+        if (node instanceof YamlFrontMatterNode) return new MDYamlFrontMatterNode((YamlFrontMatterNode) node);
         return new MDGenericNode(node);
     }
 }
