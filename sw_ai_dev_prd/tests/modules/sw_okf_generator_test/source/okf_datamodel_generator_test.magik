@@ -8,7 +8,10 @@ def_slotted_exemplar(:okf_test_field,
 	{{:field_name, _unset}, {:label, _unset}, {:kind, _unset}, {:source_field, _unset},
 	 {:value_type, _unset}, {:join_flavour, _unset}, {:join_kind, _unset},
 	 {:heterogeneous_flag, _unset},
-	 {:geometry_category, _unset}, {:simple_calls, 0}})
+	 {:geometry_category, _unset}, {:simple_calls, 0}, {:target_tables, _unset},
+	 {:field_owner, _unset}, {:key_flag, _false}, {:join_parameters, _unset},
+	 {:first_join, _unset}, {:mapping_flag, _false}, {:mapped_to_flag, _false},
+	 {:mapped_to_self_flag, _false}})
 $
 
 _pragma(classify_level=restricted, topic={okf, datamodel})
@@ -51,6 +54,84 @@ okf_test_field.define_slot_access(:geometry_category, :writable)
 $
 _pragma(classify_level=restricted, topic={okf, datamodel})
 okf_test_field.define_slot_access(:simple_calls, :readable)
+$
+_pragma(classify_level=restricted, topic={okf, datamodel})
+okf_test_field.define_slot_access(:target_tables, :writable)
+$
+_pragma(classify_level=restricted, topic={okf, datamodel})
+okf_test_field.define_slot_access(:field_owner, :writable)
+$
+_pragma(classify_level=restricted, topic={okf, datamodel})
+okf_test_field.define_slot_access(:key_flag, :writable)
+$
+_pragma(classify_level=restricted, topic={okf, datamodel})
+okf_test_field.define_slot_access(:join_parameters, :writable)
+$
+_pragma(classify_level=restricted, topic={okf, datamodel})
+okf_test_field.define_slot_access(:first_join, :writable)
+$
+_pragma(classify_level=restricted, topic={okf, datamodel})
+okf_test_field.define_slot_access(:mapping_flag, :writable)
+$
+_pragma(classify_level=restricted, topic={okf, datamodel})
+okf_test_field.define_slot_access(:mapped_to_flag, :writable)
+$
+_pragma(classify_level=restricted, topic={okf, datamodel})
+okf_test_field.define_slot_access(:mapped_to_self_flag, :writable)
+$
+
+_pragma(classify_level=restricted, topic={okf, datamodel})
+_method okf_test_field.owner
+	_return .field_owner
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, datamodel})
+_method okf_test_field.is_key?
+	_return .key_flag
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, datamodel})
+_method okf_test_field.parameters
+	_if .kind _is :view
+	_then
+		_return .source_field.parameters
+	_endif
+	_return .join_parameters
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, datamodel})
+_method okf_test_field.joins(_optional first_only?)
+	_if .kind _is :view
+	_then
+		_return .source_field.joins(first_only?)
+	_endif
+	_return .first_join
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, datamodel})
+_method okf_test_field.simple_join?
+	_if .kind _is :view
+	_then
+		_return .source_field.simple_join?
+	_endif
+	_return .join_kind _is :follow
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, datamodel})
+_method okf_test_field.mapped?
+	_return .mapping_flag
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, datamodel})
+_method okf_test_field.mapped_to?
+	_return .mapped_to_flag, .mapped_to_self_flag
+_endmethod
 $
 
 _pragma(classify_level=restricted, topic={okf, datamodel})
@@ -159,6 +240,16 @@ _endmethod
 $
 
 _pragma(classify_level=restricted, topic={okf, datamodel})
+_method okf_test_field.result_tables
+	_if .kind _is :view
+	_then
+		_return .source_field.result_tables
+	_endif
+	_return .target_tables
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, datamodel})
 _method okf_test_field.geom_category
 	_if .kind _is :view
 	_then
@@ -213,8 +304,24 @@ _endmethod
 $
 
 _pragma(classify_level=restricted, topic={okf, datamodel})
+## Supplies a base record exemplar for ancestry tests.
+def_slotted_exemplar(:okf_test_record_base, {})
+$
+
+_pragma(classify_level=restricted, topic={okf, datamodel})
+## Supplies a derived record exemplar for ancestry tests.
+def_slotted_exemplar(:okf_test_record_child, {}, :okf_test_record_base)
+$
+
+_pragma(classify_level=restricted, topic={okf, datamodel})
+## Supplies a descendant excluded from its parent's ancestry.
+def_slotted_exemplar(:okf_test_record_grandchild, {}, :okf_test_record_child)
+$
+
+_pragma(classify_level=restricted, topic={okf, datamodel})
 ## Supplies collection metadata without a database.
-def_slotted_exemplar(:okf_test_collection, {{:table_name, _unset}, {:fields, _unset}})
+def_slotted_exemplar(:okf_test_collection,
+	{{:table_name, _unset}, {:fields, _unset}, {:record_class, okf_test_record_child}})
 $
 
 _pragma(classify_level=restricted, topic={okf, datamodel})
@@ -223,12 +330,24 @@ $
 _pragma(classify_level=restricted, topic={okf, datamodel})
 okf_test_collection.define_slot_access(:fields, :writable)
 $
+_pragma(classify_level=restricted, topic={okf, datamodel})
+okf_test_collection.define_slot_access(:record_class, :writable)
+$
 
 _pragma(classify_level=restricted, topic={okf, datamodel})
 _method okf_test_collection.new(name, fields)
 	_local result << _clone
 	result.table_name << name
 	result.fields << fields
+	_for field _over fields.elements()
+	_loop
+		field.field_owner << result
+		_if field.is_view? _andif field.remote_fd _isnt _unset _andif
+		    field.remote_fd.owner _is _unset
+		_then
+			field.remote_fd.field_owner << result
+		_endif
+	_endloop
 	_return result
 _endmethod
 $
@@ -242,6 +361,80 @@ $
 _pragma(classify_level=restricted, topic={okf, datamodel})
 _method okf_test_collection.all_fields
 	_return .fields
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, datamodel})
+_iter _method okf_test_collection.join_fields()
+	_for field _over .fields.elements()
+	_loop
+		_if field.is_join?
+		_then
+			_loopbody(field)
+		_endif
+	_endloop
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, datamodel})
+## Supplies first-stage join metadata without a database.
+def_slotted_exemplar(:okf_test_join,
+	{{:source_names, _unset}, {:single_flag, _true}, {:equality_flag, _true},
+	 {:heterogeneous_flag, _false}, {:lookup_name, _unset}})
+$
+
+_pragma(classify_level=restricted, topic={okf, datamodel})
+_method okf_test_join.new(names, _optional single?, equality?, heterogeneous?, lookup_name)
+	_local result << _clone
+	result.source_names << names
+	result.single_flag << single?.default(_true)
+	result.equality_flag << equality?.default(_true)
+	result.heterogeneous_flag << heterogeneous?.default(_false)
+	result.lookup_name << lookup_name
+	_return result
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, datamodel})
+okf_test_join.define_slot_access(:source_names, :writable)
+$
+_pragma(classify_level=restricted, topic={okf, datamodel})
+okf_test_join.define_slot_access(:single_flag, :writable)
+$
+_pragma(classify_level=restricted, topic={okf, datamodel})
+okf_test_join.define_slot_access(:equality_flag, :writable)
+$
+_pragma(classify_level=restricted, topic={okf, datamodel})
+okf_test_join.define_slot_access(:heterogeneous_flag, :writable)
+$
+_pragma(classify_level=restricted, topic={okf, datamodel})
+okf_test_join.define_slot_access(:lookup_name, :writable)
+$
+
+_pragma(classify_level=restricted, topic={okf, datamodel})
+_method okf_test_join.defines_single?
+	_return .single_flag
+_endmethod
+$
+_pragma(classify_level=restricted, topic={okf, datamodel})
+_method okf_test_join.condition_source_fields
+	_return .source_names, .equality_flag
+_endmethod
+$
+_pragma(classify_level=restricted, topic={okf, datamodel})
+_method okf_test_join.heterogeneous?
+	_return .heterogeneous_flag
+_endmethod
+$
+_pragma(classify_level=restricted, topic={okf, datamodel})
+_method okf_test_join.table_lookup_field
+	_return .lookup_name
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, datamodel})
+_method okf_test_collection.record_exemplar
+	_return .record_class
 _endmethod
 $
 
@@ -353,7 +546,7 @@ _method okf_datamodel_generator_test.test_concepts_and_index()
 	_local parsed << md_parser.new().parse(rendered)
 	_local heading << parsed.get_first_child().get_next()
 	_self.assert_true(heading.is_kind_of?(md_heading))
-	_local table << heading.get_next()
+	_local table << parsed.get_last_child()
 	_self.assert_true(table.is_kind_of?(md_table_block))
 	_local body << table.get_last_child()
 	_self.assert_true(body.is_kind_of?(md_table_body))
@@ -367,7 +560,7 @@ _method okf_datamodel_generator_test.test_concepts_and_index()
 	_self.assert_equals("Logical field", row.get_first_child().get_next().get_first_child().get_literal())
 	_self.assert_unset(row.get_next())
 	_local empty_doc << md_parser.new().parse(md_markdown_renderer.new().render(second.as_document()))
-	_local empty_table << empty_doc.get_first_child().get_next().get_next()
+	_local empty_table << empty_doc.get_last_child()
 	_self.assert_true(empty_table.is_kind_of?(md_table_block))
 
 	_local index << okf_bundle_writer.int!index_document(bundle.root_directory,
@@ -380,6 +573,52 @@ _method okf_datamodel_generator_test.test_concepts_and_index()
 	link << item.get_first_child().get_first_child()
 	_self.assert_equals("table-second-shared.md", link.get_destination())
 	_self.assert_equals("second / shared", link.get_first_child().get_literal())
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, datamodel})
+_method okf_datamodel_generator_test.test_record_ancestry()
+	## Checks ancestry content, placement and restoration of the output stream.
+	_local expected << _block
+		_dynamic sw:!output! << internal_text_output_stream.new()
+		sw:print_ancestry(okf_test_record_child)
+		>> sw:!output!.string
+	_endblock
+	_self.assert_not_unset(expected.index_of_seq("okf_test_record_base"))
+	_self.assert_unset(expected.index_of_seq("okf_test_record_grandchild"))
+	_local collection << okf_test_collection.new(:shared, {})
+	_local generator << okf_test_datamodel_generator.new({:first}, "unused")
+	_local fixtures << hash_table.new()
+	fixtures[:first] << okf_test_dataset.new({collection})
+	generator.fixtures << fixtures
+	_local previous_output << sw:!output!
+	_local concept << generator.build_bundle().root_directory.int!entries()[1][2]
+	_self.assert_true(sw:!output! _is previous_output)
+	_local document << concept.as_document()
+	_local heading << document.get_first_child().get_next()
+	_self.assert_true(heading.is_kind_of?(md_heading))
+	_local label << heading.get_next()
+	_self.assert_true(label.is_kind_of?(md_paragraph))
+	_self.assert_equals("Record exemplar ancestry:", label.get_first_child().get_literal())
+	_local ancestry << label.get_next()
+	_self.assert_true(ancestry.is_kind_of?(md_fenced_code_block))
+	_self.assert_equals(expected, ancestry.get_literal())
+	_self.assert_true(ancestry.get_next().is_kind_of?(md_table_block))
+	_local parsed << md_parser.new().parse(md_markdown_renderer.new().render(document))
+	ancestry << parsed.get_first_child().get_next().get_next().get_next()
+	_self.assert_true(ancestry.is_kind_of?(md_fenced_code_block))
+	_self.assert_equals(expected, ancestry.get_literal())
+	_self.assert_true(ancestry.get_next().is_kind_of?(md_table_block))
+
+	collection.record_class << _unset
+	_local rejected? << _false
+	_try
+		generator.build_bundle()
+	_when error
+		rejected? << _true
+	_endtry
+	_self.assert_true(rejected?)
+	_self.assert_true(sw:!output! _is previous_output)
 _endmethod
 $
 
@@ -400,7 +639,7 @@ _method okf_datamodel_generator_test.test_field_categories()
 	generator.fixtures << fixtures
 	_local concept << generator.build_bundle().root_directory.int!entries()[1][2]
 	_local parsed << md_parser.new().parse(md_markdown_renderer.new().render(concept.as_document()))
-	_local table << parsed.get_first_child().get_next().get_next()
+	_local table << parsed.get_last_child()
 	_self.assert_true(table.is_kind_of?(md_table_block))
 	_local header << table.get_first_child().get_first_child().get_first_child()
 	_self.assert_equals("Field internal name", header.get_first_child().get_literal())
@@ -410,14 +649,16 @@ _method okf_datamodel_generator_test.test_field_categories()
 	_self.assert_equals("Field type", header.get_first_child().get_literal())
 	header << header.get_next()
 	_self.assert_equals("Type details", header.get_first_child().get_literal())
+	header << header.get_next()
+	_self.assert_equals("Relation", header.get_first_child().get_literal())
 	_self.assert_unset(header.get_next())
 
-	_local expected << {{"alias", "Alias", "alpha", "unknown"},
-			    {"identifier", "Identifier", "alpha", "unknown"},
-			    {"location", "Location", "geometry", "unknown"},
-			    {"logical", "Logical", "derived", "unknown"},
-			    {"parent", "Parent", "join", "unknown, unknown"},
-			    {"view_calc", "View calculation", "derived", "unknown"}}
+	_local expected << {{"alias", "Alias", "alpha", "unknown", ""},
+			    {"identifier", "Identifier", "alpha", "unknown", ""},
+			    {"location", "Location", "geometry", "unknown", ""},
+			    {"logical", "Logical", "derived", "unknown", ""},
+			    {"parent", "Parent", "join", "unknown, unknown", "unknown"},
+			    {"view_calc", "View calculation", "derived", "unknown", ""}}
 	_local row << table.get_last_child().get_first_child()
 	_for values _over expected.elements()
 	_loop
@@ -426,10 +667,152 @@ _method okf_datamodel_generator_test.test_field_categories()
 		_for value _over values.elements()
 		_loop
 			_self.assert_not_unset(cell)
-			_self.assert_equals(value, cell.get_first_child().get_literal())
+			_if value = ""
+			_then
+				_self.assert_unset(cell.get_first_child())
+			_else
+				_self.assert_equals(value, cell.get_first_child().get_literal())
+			_endif
 			cell << cell.get_next()
 		_endloop
 		_self.assert_unset(cell)
+		row << row.get_next()
+	_endloop
+	_self.assert_unset(row)
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, datamodel})
+_method okf_datamodel_generator_test.test_field_relations()
+	## Checks target names, views, missing targets and non-join fields.
+	_local target << okf_test_collection.new(:parent_table, {})
+	_local other << okf_test_collection.new(:|other!table|, {})
+	_local single << okf_test_field.new(:single, "Single", :join)
+	single.join_flavour << :record
+	single.heterogeneous_flag << _false
+	single.target_tables << {target}
+	_local multiple << okf_test_field.new(:multiple, "Multiple", :join)
+	multiple.join_flavour << :records
+	multiple.heterogeneous_flag << _true
+	multiple.target_tables << {target, other}
+	_local a << okf_test_collection.new(:a, {})
+	_local b << okf_test_collection.new(:b, {})
+	_local c << okf_test_collection.new(:c, {})
+	_local d << okf_test_collection.new(:d, {})
+	_local e << okf_test_collection.new(:e, {})
+	_local f << okf_test_collection.new(:f, {})
+	_local g << okf_test_collection.new(:g, {})
+	_local exact_six << okf_test_field.new(:exact_six, "Exact six", :join)
+	exact_six.target_tables << {f, b, d, a, e, c}
+	_local over_six << okf_test_field.new(:over_six, "Over six", :join)
+	over_six.target_tables << {g, f, b, d, a, e, c}
+	_local missing << okf_test_field.new(:missing, "Missing", :join)
+	missing.target_tables << {}
+	_local text << okf_test_field.new(:text, "Text", :join)
+	text.join_kind << :text
+	text.join_parameters << {:text_id, :text_area}
+	text.target_tables << {target}
+	_local generator << okf_test_datamodel_generator.new({:first}, "unused")
+	_local fixtures << hash_table.new()
+	fixtures[:first] << _self.dataset(
+		{single, multiple, exact_six, over_six, missing, text,
+		 okf_test_field.new(:text_id, "Text Id"),
+		 okf_test_field.new(:attribute, "Attribute"),
+		 okf_test_field.new(:view_join, "View join", :view, multiple),
+		 okf_test_field.new(:view_text, "View text", :view, text)})
+	generator.fixtures << fixtures
+	_local concept << generator.build_bundle().root_directory.int!entries()[1][2]
+	_local parsed << md_parser.new().parse(md_markdown_renderer.new().render(concept.as_document()))
+	_local table << parsed.get_last_child()
+	_local expected << {{"attribute", ""},
+			    {"exact_six", "a, b, c, d, e, f"},
+			    {"missing", "unknown"},
+			    {"multiple", "other!table, parent_table"},
+			    {"over_six", "a, b, c, d, e, f, ..."},
+			    {"single", "parent_table"},
+			    {"text", ""},
+			    {"view_join", "other!table, parent_table"},
+			    {"view_text", ""}}
+	_local row << table.get_last_child().get_first_child()
+	_for pair _over expected.elements()
+	_loop
+		_self.assert_not_unset(row)
+		_local first << row.get_first_child()
+		_self.assert_equals(pair[1], first.get_first_child().get_literal())
+		_local relation << first.get_next().get_next().get_next().get_next()
+		_self.assert_not_unset(relation)
+		_if pair[2] = ""
+		_then
+			_self.assert_unset(relation.get_first_child())
+		_else
+			_self.assert_equals(pair[2], relation.get_first_child().get_literal())
+		_endif
+		_self.assert_unset(relation.get_next())
+		row << row.get_next()
+	_endloop
+	_self.assert_unset(row)
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, datamodel})
+_method okf_datamodel_generator_test.test_technical_fields_excluded()
+	## Checks join keys, primary keys, geometry mappings and view aliases.
+	_local foreign_a << okf_test_field.new(:foreign_a, "Foreign A")
+	_local foreign_b << okf_test_field.new(:foreign_b, "Foreign B")
+	_local primary << okf_test_field.new(:primary_id, "Primary")
+	primary.key_flag << _true
+	_local text_key << okf_test_field.new(:text_id, "Text Id")
+	text_key.key_flag << _true
+	_local text << okf_test_field.new(:text, "Text", :join)
+	text.join_kind << :text
+	text.join_parameters << {:text_id, :text_area}
+	_local relationship << okf_test_field.new(:|int!relationship|, "Relationship", :join)
+	relationship.join_kind << :follow
+	relationship.first_join << okf_test_join.new(
+		{:foreign_a, :foreign_b, :primary_id}, _true, _true, _true, :target_tid)
+	_local multiple << okf_test_field.new(:multiple, "Multiple", :join)
+	multiple.join_kind << :db_set_value
+	multiple.first_join << okf_test_join.new({:keep_multiple}, _false)
+	_local follow_multiple << okf_test_field.new(:follow_multiple, "Follow multiple", :join)
+	follow_multiple.join_kind << :follow
+	follow_multiple.first_join << okf_test_join.new({:follow_key}, _false)
+	_local unequal << okf_test_field.new(:unequal, "Unequal", :join)
+	unequal.join_kind << :follow
+	unequal.first_join << okf_test_join.new({:keep_inequality}, _true, _false)
+	_local mapper << okf_test_field.new(:mapper, "Mapper", :geometry)
+	mapper.mapping_flag << _true
+	mapper.mapped_to_flag << _true
+	_local self_mapper << okf_test_field.new(:self_mapper, "Self mapper", :geometry)
+	self_mapper.mapping_flag << _true
+	self_mapper.mapped_to_flag << _true
+	self_mapper.mapped_to_self_flag << _true
+	_local target << okf_test_field.new(:target, "Target", :geometry)
+	target.mapped_to_flag << _true
+	_local generator << okf_test_datamodel_generator.new({:first}, "unused")
+	_local fixtures << hash_table.new()
+	fixtures[:first] << _self.dataset(
+		{foreign_a, foreign_b, primary, text_key, text, relationship, multiple, follow_multiple, unequal,
+		 mapper, self_mapper, target,
+		 okf_test_field.new(:target_tid, "Target Tid"),
+		 okf_test_field.new(:follow_key, "Follow key"),
+		 okf_test_field.new(:keep_multiple, "Keep multiple"),
+		 okf_test_field.new(:keep_inequality, "Keep inequality"),
+		 okf_test_field.new(:label, "Label"),
+		 okf_test_field.new(:spatial, "Spatial", :geometry),
+		 okf_test_field.new(:meatball, "Meatball", :geometry),
+		 okf_test_field.new(:rwo_id, "RWO Id"),
+		 okf_test_field.new(:|internal!name|, "Internal"),
+		 okf_test_field.new(:alias_foreign, "Alias foreign", :view, foreign_a),
+		 okf_test_field.new(:alias_target, "Alias target", :view, target)})
+	generator.fixtures << fixtures
+	_local concept << generator.build_bundle().root_directory.int!entries()[1][2]
+	_local parsed << md_parser.new().parse(md_markdown_renderer.new().render(concept.as_document()))
+	_local row << parsed.get_last_child().get_last_child().get_first_child()
+	_for name _over {"follow_multiple", "keep_inequality", "keep_multiple", "label", "mapper",
+			 "multiple", "primary_id", "self_mapper", "spatial", "text", "unequal"}.elements()
+	_loop
+		_self.assert_not_unset(row)
+		_self.assert_equals(name, row.get_first_child().get_first_child().get_literal())
 		row << row.get_next()
 	_endloop
 	_self.assert_unset(row)
@@ -463,7 +846,7 @@ _method okf_datamodel_generator_test.test_special_names()
 	_local generator << okf_test_datamodel_generator.new({:|data: set|}, "unused")
 	_local collections << hash_table.new()
 	collections[:|pipe!type|] << okf_test_collection.new(:|pipe!type|,
-		{okf_test_field.new(:|a!b|, "A | B")})
+		{okf_test_field.new(:|a b|, "A | B")})
 	_local fixtures << hash_table.new()
 	fixtures[:|data: set|] << okf_test_dataset.new(collections)
 	generator.fixtures << fixtures
@@ -473,9 +856,9 @@ _method okf_datamodel_generator_test.test_special_names()
 	_local concept << bundle.root_directory.int!entries()[1][2]
 	_self.assert_equals("data: set / pipe!type", concept.int!metadata_scalar("title"))
 	_local parsed << md_parser.new().parse(md_markdown_renderer.new().render(concept.as_document()))
-	_local table << parsed.get_first_child().get_next().get_next()
+	_local table << parsed.get_last_child()
 	_local row << table.get_last_child().get_first_child()
-	_self.assert_equals("a!b", row.get_first_child().get_first_child().get_literal())
+	_self.assert_equals("a b", row.get_first_child().get_first_child().get_literal())
 	_self.assert_equals("A | B", row.get_first_child().get_next().get_first_child().get_literal())
 _endmethod
 $
@@ -593,7 +976,7 @@ _method okf_datamodel_generator_test.test_written_bundle()
 			_local link << index.get_last_child().get_first_child().get_first_child().get_first_child()
 			_self.assert_equals("table-first-shared.md", link.get_destination())
 			_local concept << md_markdown.read_document_file(concept_path)
-			_local table << concept.get_first_child().get_next().get_next()
+			_local table << concept.get_last_child()
 			_self.assert_true(table.is_kind_of?(md_table_block))
 			_local row << table.get_last_child().get_first_child()
 			_self.assert_equals("id", row.get_first_child().get_first_child().get_literal())

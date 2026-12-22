@@ -132,6 +132,17 @@ _method okf_datamodel_generator.collection_concept(dataset_name, collection, tim
 	heading.set_level(1)
 	heading.append_child(md_text.new("Schema"))
 	body.append_child(heading)
+	_local exemplar << collection.record_exemplar
+	_if exemplar _is _unset
+	_then
+		condition.raise(:error, :string, "Missing record exemplar for " + label)
+	_endif
+	_local ancestry_label << md_paragraph.new()
+	ancestry_label.append_child(md_text.new("Record exemplar ancestry:"))
+	body.append_child(ancestry_label)
+	_local ancestry << md_fenced_code_block.new()
+	ancestry.set_literal(_self.record_ancestry(exemplar))
+	body.append_child(ancestry)
 	_local table << md_table_block.new()
 	_local head << md_table_head.new()
 	_local header << md_table_row.new()
@@ -139,13 +150,17 @@ _method okf_datamodel_generator.collection_concept(dataset_name, collection, tim
 	_self.add_cell(header, "Field external name", _true)
 	_self.add_cell(header, "Field type", _true)
 	_self.add_cell(header, "Type details", _true)
+	_self.add_cell(header, "Relation", _true)
 	head.append_child(header)
 	table.append_child(head)
 	_local table_body << md_table_body.new()
 	_local unsorted_fields << rope.new()
 	_for field _over collection.all_fields.elements()
 	_loop
-		unsorted_fields.add_last(field)
+		_if _self.include_field?(field)
+		_then
+			unsorted_fields.add_last(field)
+		_endif
 	_endloop
 	_local fields << sorted_collection.new_from(unsorted_fields,
 		_proc(a, b) >> a.name.as_charvec() _cf b.name.as_charvec() _endproc)
@@ -163,6 +178,7 @@ _method okf_datamodel_generator.collection_concept(dataset_name, collection, tim
 		_local category << _self.field_category(field)
 		_self.add_cell(row, category, _false)
 		_self.add_cell(row, _self.field_type_details(field, category), _false)
+		_self.add_cell(row, _self.field_relation(field, category), _false)
 		table_body.append_child(row)
 	_endloop
 	table.append_child(table_body)
@@ -177,6 +193,100 @@ _method okf_datamodel_generator.collection_concept(dataset_name, collection, tim
 	concept.put_metadata_mapping("generated", {"by", "at"},
 		{"sw_okf_generator/1", timestamp}, _false)
 	_return concept
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, datamodel})
+_private _method okf_datamodel_generator.include_field?(field)
+	# Excludes technical fields while retaining geometry mapping fields.
+	_local name << field.name
+	_if name _is :meatball _orif name _is :rwo_id _orif
+	    name.as_charvec().includes?(%!)
+	_then
+		_return _false
+	_endif
+	_local source << field
+	_while source.is_view?
+	_loop
+		source << source.remote_fd
+		_if source _is _unset
+		_then
+			condition.raise(:error, :string,
+				"Missing source descriptor for field " + name.as_charvec())
+		_endif
+	_endloop
+	_if source.is_geometry?
+	_then
+		_local mapped? << source.mapped?
+		_if mapped? _is _true
+		_then
+			_return _true
+		_elif mapped? _isnt _false
+		_then
+			condition.raise(:error, :string,
+				"Cannot determine geometry mapping for field " + name.as_charvec())
+		_endif
+		_local mapped_to?, mapped_to_self?
+		(mapped_to?, mapped_to_self?) << source.mapped_to?
+		_return _not mapped_to? _orif mapped_to_self?
+	_elif source.is_physical?
+	_then
+		_return _not _self.join_key?(source)
+	_endif
+	_return _true
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, datamodel})
+_private _method okf_datamodel_generator.join_key?(field)
+	# Identifies text keys and non-primary source keys used by joins.
+	_local owner << field.owner
+	_local name << field.name
+	_for join_field _over owner.join_fields()
+	_loop
+		_local kind << join_field.join_type
+		_if kind _is :text
+		_then
+			_if join_field.parameters[1] _is name
+			_then
+				_return _true
+			_endif
+		_elif _not field.is_key? _andif
+		      (kind _is :follow _orif kind _is :db_set_join _orif
+		       kind _is :db_rope_join _orif kind _is :db_set_value _orif
+		       kind _is :db_rope_value)
+		_then
+			_local join << join_field.joins(_true)
+			_if join _is _unset
+			_then
+				condition.raise(:error, :string,
+					"Missing join for field " + join_field.name.as_charvec())
+			_endif
+			_if join.defines_single? _orif join_field.simple_join?
+			_then
+				_local names, equality?
+				(names, equality?) << join.condition_source_fields
+				_if equality? _andif names.includes?(name)
+				_then
+					_return _true
+				_endif
+				_if join.heterogeneous? _andif join.table_lookup_field _is name
+				_then
+					_return _true
+				_endif
+			_endif
+		_endif
+	_endloop
+	_return _false
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, datamodel})
+_private _method okf_datamodel_generator.record_ancestry(exemplar)
+	# Captures the record exemplar's ancestry without changing the caller's output.
+	_dynamic sw:!output! << internal_text_output_stream.new()
+	sw:print_ancestry(exemplar)
+	_return sw:!output!.string
 _endmethod
 $
 
@@ -285,10 +395,57 @@ _endmethod
 $
 
 _pragma(classify_level=restricted, topic={okf, datamodel})
+_private _method okf_datamodel_generator.field_relation(field, category)
+	# Returns up to six sorted target collection names for a join field.
+	_if category <> "join"
+	_then
+		_return ""
+	_endif
+	_local tables << field.result_tables
+	_if tables _is _unset
+	_then
+		_return "unknown"
+	_endif
+	_local names << rope.new()
+	_for table _over tables.elements()
+	_loop
+		names.add_last(table.name.as_charvec())
+	_endloop
+	_if names.size = 0
+	_then
+		_return "unknown"
+	_endif
+	_local sorted_names << sorted_collection.new_from(names,
+		_proc(a, b) >> a _cf b _endproc)
+	_local output << internal_text_output_stream.new()
+	_local count << 0
+	_for name _over sorted_names.elements()
+	_loop
+		_if count = 6
+		_then
+			output.write(", ...")
+			_leave
+		_endif
+		_if count > 0
+		_then
+			output.write(", ")
+		_endif
+		output.write(name)
+		count +<< 1
+	_endloop
+	_return output.string
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, datamodel})
 _private _method okf_datamodel_generator.add_cell(row, text, header?)
 	_local cell << md_table_cell.new()
 	cell.set_header(header?)
-	cell.append_child(md_text.new(text.as_charvec()))
+	_local value << text.as_charvec()
+	_if value.size > 0
+	_then
+		cell.append_child(md_text.new(value))
+	_endif
 	row.append_child(cell)
 _endmethod
 $
