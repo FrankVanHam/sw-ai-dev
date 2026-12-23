@@ -6,8 +6,8 @@ description: Externalize and translate Smallworld Magik user-facing text using m
 # Smallworld message translation
 
 Use this skill when creating, externalizing, translating, or investigating
-user-facing Smallworld messages. The supplied references describe Core Spatial
-Technology 5.3 and later; check the target release and application conventions.
+user-facing Smallworld messages. This guidance targets Core Spatial Technology
+5.3 and later; check the target release and application conventions.
 Follow the Magik development and Smallworld product/module skills for code,
 resource layout, and loading, and the MUnit skill for Magik tests.
 

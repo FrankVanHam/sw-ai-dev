@@ -1,0 +1,238 @@
+#% text_encoding = iso8859_1
+_package user
+$
+
+_pragma(classify_level=basic, topic={okf, conditions})
+## Generates an OKF bundle describing the current application's conditions.
+def_slotted_exemplar(:okf_condition_generator, {{:output_directory, _unset}})
+$
+
+_pragma(classify_level=basic, topic={okf, conditions})
+_method okf_condition_generator.new(output_directory)
+	## Returns a condition generator for OUTPUT_DIRECTORY.
+	##
+	## OUTPUT_DIRECTORY is the path of a new bundle directory. The destination
+	## must not exist. Invalid inputs raise an error.
+	_return _clone.init(output_directory)
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, conditions})
+_private _method okf_condition_generator.init(output_directory)
+	_if _not output_directory.is_kind_of?(char16_vector) _orif output_directory.size = 0
+	_then
+		condition.raise(:error, :string, "Expected a non-empty OKF output path")
+	_endif
+	.output_directory << output_directory.copy()
+	_return _self
+_endmethod
+$
+
+_pragma(classify_level=basic, topic={okf, conditions})
+_method okf_condition_generator.generate()
+	## Writes the condition bundle and returns _unset.
+	##
+	## The bundle describes conditions registered in the current application
+	## when generation runs. The caller must ensure exclusive access to the
+	## destination; errors propagate and a partial tree can remain.
+	_local bundle << _self.build_bundle()
+	bundle.write_new(.output_directory)
+	_return _unset
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, conditions})
+_method okf_condition_generator.build_bundle()
+	## Builds and returns a bundle from the current condition registry.
+	_local bundle << okf_bundle.new("Smallworld conditions",
+		"Index of the current application's errors, warnings and information conditions. System conditions are included with errors.")
+	bundle.put_metadata("okf_version", "0.3")
+	_local root << bundle.root_directory
+	root.generate_index()
+	_local timestamp << md_yaml_front_matter_block.new().utc_now()
+	_local conditions << _self.conditions_in_hierarchy()
+	root.add_concept("errors.md",
+		_self.condition_concept(:errors, conditions, timestamp))
+	root.add_concept("warnings.md",
+		_self.condition_concept(:warnings, conditions, timestamp))
+	root.add_concept("information.md",
+		_self.condition_concept(:information, conditions, timestamp))
+	_return bundle
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, conditions})
+_private _method okf_condition_generator.conditions_in_hierarchy()
+	# Uses the public hierarchy printer to enumerate every registered condition.
+	_local hierarchy_text << _block
+		_dynamic sw:!output! << internal_text_output_stream.new()
+		condition.print_hierarchy()
+		>> sw:!output!.string
+	_endblock
+	_local conditions << rope.new()
+	_local newline << newline_char.write_string
+	_local line_start << 1
+	_loop
+		_if line_start > hierarchy_text.size
+		_then
+			_leave
+		_endif
+		_local line_end << hierarchy_text.index_of_seq(newline, line_start)
+		_if line_end _is _unset
+		_then
+			line_end << hierarchy_text.size + 1
+		_endif
+		_local line << hierarchy_text.subseq(line_start, line_end - line_start)
+		_if line.size > 0 _andif line[line.size] _is %u000D
+		_then
+			line << line.subseq(1, line.size - 1)
+		_endif
+		_local name_start << 1
+		_while name_start <= line.size
+		_loop
+			_if line[name_start] _is %tab
+			_then
+				name_start +<< 1
+			_else
+				_leave
+			_endif
+		_endloop
+		_if name_start <= line.size
+		_then
+			_local name << line.subseq(name_start, line.size - name_start + 1).as_symbol()
+			conditions.add_last(condition.new(name))
+		_endif
+		line_start << line_end + 1
+	_endloop
+	_return conditions
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, conditions})
+_private _method okf_condition_generator.condition_group(category)
+	_if category _is :error _orif category _is :system
+	_then
+		_return :errors
+	_elif category _is :warning
+	_then
+		_return :warnings
+	_elif category _is :information
+	_then
+		_return :information
+	_endif
+	condition.raise(:error, :string,
+		"Unsupported condition category: " + category.as_charvec())
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, conditions})
+_private _method okf_condition_generator.condition_concept(group, conditions, timestamp)
+	_local title << group.as_charvec().capitalise
+	_local body << md_document.new()
+	_local heading << md_heading.new()
+	heading.set_level(1)
+	heading.append_child(md_text.new(title))
+	body.append_child(heading)
+	_local table << md_table_block.new()
+	_local head << md_table_head.new()
+	_local header << md_table_row.new()
+	_self.add_cell(header, "Condition name", _true)
+	_self.add_cell(header, "Direct parent", _true)
+	_self.add_cell(header, "Data elements", _true)
+	_self.add_cell(header, "Message", _true)
+	head.append_child(header)
+	table.append_child(head)
+	_local table_body << md_table_body.new()
+	_local sorted_conditions << sorted_collection.new_from(conditions,
+		_proc(a, b) >> a.name.as_charvec() _cf b.name.as_charvec() _endproc)
+	_for condition_instance _over sorted_conditions.elements()
+	_loop
+		_if _self.condition_group(condition_instance.category) _is group
+		_then
+			_local taxonomy << condition_instance.taxonomy
+			_local parent_name << ""
+			_if taxonomy.size > 1
+			_then
+				parent_name << taxonomy[taxonomy.size - 1].as_charvec()
+			_endif
+			_local row << md_table_row.new()
+			_self.add_cell(row, condition_instance.name.as_charvec(), _false)
+			_self.add_cell(row, parent_name, _false)
+			_self.add_cell(row,
+				_self.data_elements(condition_instance.data_name_list), _false)
+			_self.add_cell(row, _self.condition_message(condition_instance), _false)
+			table_body.append_child(row)
+		_endif
+	_endloop
+	table.append_child(table_body)
+	body.append_child(table)
+	_local concept << okf_concept.new("Smallworld Condition", body)
+	concept.put_metadata("title", title)
+	concept.put_metadata("description",
+		"Conditions in the current application grouped as " + title + ".")
+	concept.put_metadata("tags", {"conditions", group.as_charvec()})
+	concept.put_metadata_mapping("sources", {"resource"},
+		{"Smallworld condition registry"}, _true)
+	concept.put_metadata_mapping("generated", {"by", "at"},
+		{"sw_okf_generator/1", timestamp}, _false)
+	_return concept
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, conditions})
+_private _method okf_condition_generator.data_elements(data_names)
+	_local output << internal_text_output_stream.new()
+	_local first? << _true
+	_for data_name _over data_names.elements()
+	_loop
+		_if first?
+		_then
+			first? << _false
+		_else
+			output.write(", ")
+		_endif
+		output.write(":", data_name.as_charvec())
+	_endloop
+	_return output.string
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, conditions})
+_private _method okf_condition_generator.condition_message(condition_instance)
+	_local sample_values << rope.new()
+	_for data_name _over condition_instance.data_name_list.elements()
+	_loop
+		_local placeholder << "{" + data_name.as_charvec() + "}"
+		_local sample << placeholder
+		_if data_name _is :args _orif data_name _is :arguments
+		_then
+			sample << {placeholder}
+		_elif data_name _is :iterator? _orif data_name _is :private?
+		_then
+			sample << _false
+		_elif data_name _is :cond _orif data_name _is :condition
+		_then
+			sample << condition.new(:error, :string, placeholder)
+		_endif
+		sample_values.add_last(sample)
+	_endloop
+	_local message_args << sample_values.as_simple_vector()
+	_local message << condition_instance.perform(:|format_message()|,
+		condition_instance.name, _scatter message_args)
+	_local line_breaks << sw_regexp.new("[" + %newline + %u000D + "]+")
+	_return line_breaks.replace_all(message, " ")
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, conditions})
+_private _method okf_condition_generator.add_cell(row, text, header?)
+	_local cell << md_table_cell.new()
+	cell.set_header(header?)
+	_local value << text.as_charvec()
+	_if value.size > 0
+	_then
+		cell.append_child(md_text.new(value))
+	_endif
+	row.append_child(cell)
+_endmethod
+$

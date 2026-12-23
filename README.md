@@ -12,5 +12,7 @@ The Smallworld module sw_markdown provides tools to read and write markdown file
 # OKF
 The sw_okf module builds concept documents and bundle trees. [OKF](docs/okf.md)
 
-# OKF Datamodel generation
-The sw_okf_datamodel_generator generates an OKF bundle for the datamodel in your application to assist the AI Agent in building code. [OKF Datamodel](docs/okf_datamodel.md)
+# OKF generation
+The `sw_okf_generator` module includes `okf_datamodel_generator` for dataset
+schemas and `okf_condition_generator` for the current application's condition
+taxonomy. [OKF Datamodel](docs/okf_datamodel.md) · [Condition generator](docs/okf.md#condition-generator)

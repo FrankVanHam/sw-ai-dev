@@ -1,0 +1,153 @@
+#% text_encoding = iso8859_1
+_package user
+$
+
+_pragma(classify_level=restricted, topic={okf, conditions})
+## Tests OKF generation from the current condition registry.
+def_slotted_exemplar(:okf_condition_generator_test, {}, :test_case)
+$
+
+_pragma(classify_level=restricted, topic={okf, conditions})
+_method okf_condition_generator_test.test_condition_bundle()
+	## Checks complete coverage, category grouping and condition-name order.
+	_local bundle << okf_condition_generator.new("unused").build_bundle()
+	_local entries << bundle.root_directory.int!entries()
+	_self.assert_equals(3, entries.size)
+	_self.assert_equals("errors.md", entries[1][1])
+	_self.assert_equals("warnings.md", entries[2][1])
+	_self.assert_equals("information.md", entries[3][1])
+	_local total_rows << 0
+	_local errors_body << _unset
+	_local warning_found? << _false
+	_local information_found? << _false
+	_local system_found? << _false
+	_for entry _over entries.elements()
+	_loop
+		_local document << entry[2].as_document()
+		_local table << document.get_last_child()
+		_self.assert_true(table.is_kind_of?(md_table_block))
+		_local rendered << md_markdown_renderer.new().render(document)
+		_local parsed << md_parser.new().parse(rendered)
+		_self.assert_true(parsed.get_last_child().is_kind_of?(md_table_block))
+		_local header << table.get_first_child().get_first_child()
+		_self.assert_equals("Condition name", header.get_first_child().get_first_child().get_literal())
+		_local cell << header.get_first_child().get_next()
+		_self.assert_equals("Direct parent", cell.get_first_child().get_literal())
+		cell << cell.get_next()
+		_self.assert_equals("Data elements", cell.get_first_child().get_literal())
+		cell << cell.get_next()
+		_self.assert_equals("Message", cell.get_first_child().get_literal())
+		_local table_body << table.get_last_child()
+		_local concept_rows << 0
+		_local previous_condition_name << _unset
+		_local bundle_row << table_body.get_first_child()
+		_loop
+			_if bundle_row _is _unset
+			_then
+				_leave
+			_endif
+			total_rows +<< 1
+			concept_rows +<< 1
+			_local bundle_name_cell << bundle_row.get_first_child()
+			_local bundle_condition_name << bundle_name_cell.get_first_child().get_literal()
+			_if previous_condition_name _isnt _unset
+			_then
+				_self.assert_true(previous_condition_name _cf bundle_condition_name)
+			_endif
+			previous_condition_name << bundle_condition_name
+			_if entry[1] = "errors.md" _andif bundle_condition_name = "system"
+			_then
+				system_found? << _true
+			_elif entry[1] = "warnings.md" _andif bundle_condition_name = "obsolete"
+			_then
+				warning_found? << _true
+			_elif entry[1] = "information.md" _andif
+			      bundle_condition_name = "end_of_file"
+			_then
+				information_found? << _true
+			_endif
+			bundle_row << bundle_row.get_next()
+		_endloop
+		_local parsed_body << parsed.get_last_child().get_last_child()
+		_local parsed_rows << 0
+		_local parsed_row << parsed_body.get_first_child()
+		_loop
+			_if parsed_row _is _unset
+			_then
+				_leave
+			_endif
+			parsed_rows +<< 1
+			parsed_row << parsed_row.get_next()
+		_endloop
+		_self.assert_equals(concept_rows, parsed_rows)
+		_if entry[1] = "errors.md"
+		_then
+			errors_body << table_body
+		_endif
+	_endloop
+	_self.assert_equals(_self.registered_condition_count(), total_rows)
+	_self.assert_true(system_found?)
+	_self.assert_true(warning_found?)
+	_self.assert_true(information_found?)
+	_local child_parent << _unset
+	_local child_data << _unset
+	_local child_message << _unset
+	_local error_row << errors_body.get_first_child()
+	_loop
+		_if error_row _is _unset
+		_then
+			_leave
+		_endif
+		_local name_cell << error_row.get_first_child()
+		_local error_condition_name << name_cell.get_first_child().get_literal()
+		_if error_condition_name = "open_fail"
+		_then
+			_local parent_cell << name_cell.get_next()
+			child_parent << parent_cell.get_first_child().get_literal()
+			_local data_cell << parent_cell.get_next()
+			child_data << data_cell.get_first_child().get_literal()
+			_local message_cell << data_cell.get_next()
+			child_message << message_cell.get_first_child().get_literal()
+		_endif
+		error_row << error_row.get_next()
+	_endloop
+	_self.assert_equals("filesystem_error", child_parent)
+	_self.assert_equals(":filename", child_data)
+	_self.assert_not_unset(child_message.index_of_seq("{filename}"), write_string("The message " + child_message + "should contain the placeholder {filename}"))
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, conditions})
+_private _method okf_condition_generator_test.registered_condition_count()
+	_local hierarchy_text << _block
+		_dynamic sw:!output! << internal_text_output_stream.new()
+		condition.print_hierarchy()
+		>> sw:!output!.string
+	_endblock
+	_local newline << newline_char.write_string
+	_local count << 0
+	_local line_start << 1
+	_loop
+		_if line_start > hierarchy_text.size
+		_then
+			_leave
+		_endif
+		_local line_end << hierarchy_text.index_of_seq(newline, line_start)
+		_if line_end _is _unset
+		_then
+			line_end << hierarchy_text.size + 1
+		_endif
+		_local line << hierarchy_text.subseq(line_start, line_end - line_start)
+		_if line.size > 0 _andif line[line.size] _is %u000D
+		_then
+			line << line.subseq(1, line.size - 1)
+		_endif
+		_if line.size > 0
+		_then
+			count +<< 1
+		_endif
+		line_start << line_end + 1
+	_endloop
+	_return count
+_endmethod
+$

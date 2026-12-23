@@ -6,11 +6,10 @@ description: Develop, refactor, review, and statically validate GE Smallworld Ma
 # Magik development
 
 Use this skill for GE Smallworld Magik coding, debugging, and refactoring.
-The supplied references cover Smallworld 5.3 and later; check the target
-release and existing code before assuming an API or syntax is available.
-Locate the documentation supplied with the task rather than assuming a `doc`
-directory exists in this repository. For module or product structure, dependencies,
-load lists, and resources, also follow
+Check the target release and existing code before assuming an API or syntax is
+available. Consult documentation installed with the target environment rather
+than assuming a `doc` directory exists in this repository. For module or
+product structure, dependencies, load lists, and resources, also follow
 [sw-product-module](../sw-product-module/SKILL.md) when available.
 For Java-backed exemplars, conversions, and OSGi packaging, follow
 [magik-java-interoperability](../magik-java-interoperability/SKILL.md).
@@ -193,7 +192,12 @@ $
 - `_gather` is allowed only on the last argument and collects remaining
   arguments into a simple vector, possibly empty. `_scatter` expands a
   collection responding to `for_scatter()` and must be last in the argument
-  tuple. Indexing methods have a fixed number of arguments.
+  tuple. Do not parenthesize `_scatter` in a call's argument list; parentheses
+  change the semantics rather than merely grouping the expression. For example,
+  `write(_scatter {1, 2})` passes two arguments, whereas
+  `write((_scatter {1, 2}))` passes the resulting simple vector as one
+  argument. This distinction also applies when forwarding through `perform()`.
+  Indexing methods have a fixed number of arguments.
 - `_return` exits the routine; `>>` exits only the current block body and
   must be its last statement. A nested conditional's `>>` does not
   automatically return from the enclosing method. Prefer explicit returns
@@ -407,35 +411,9 @@ _return whitespace.replace_all(text, "")
   module loaded without observing it. MUnit validation and execution are
   covered by [magik-munit-development](../magik-munit-development/SKILL.md).
 
-## Source references
+## Release and API verification
 
-The supplied documents are in `G:\CopySource\EO_ACC\EO\doc` on this machine,
-not in this repository. Locate equivalent documentation for other installations.
-Each title below has the filename prefix
-`Smallworld Geo Network Management - ` and suffix `.md`. This skill summarises
-practical guidance rather than reproducing every API; consult the appropriate
-reference for exact syntax, signatures, and release-specific details.
-
-- Language and scope: *Variables, literals, assignments and symbols in Magik*;
-  *Packages in Magik*; *Expressions and operators in Magik*;
-  *Arguments and return values in Magik code*.
-- Language reference: *Magik language reference - variable declarations*;
-  *Magik language reference - syntactic elements*;
-  *Magik language reference - special characters and keywords*;
-  *Magik language reference - expressions, assignment and invocation*;
-  *Magik language reference - defining procedures and methods*;
-  *Magik language reference - compound statements*.
-- Control flow: *Simple and compound statements in Magik*; *Loops in Magik*.
-- Object design: *Object-oriented programming in Magik*;
-  *Magik objects and classes*; *Behaviour common to all Magik classes*;
-  *Magik components and component frameworks*.
-- Delivery and style: *Organisation of Magik source code*;
-  *Loading Magik code into a session*; *Naming conventions in Magik*;
-  *Classification of Magik methods and classes*; *Designing efficient Magik code*.
-- Specialist topics: *Reading and writing XML in Magik*; *Magik scripting*;
-  *Introduction to graphics output in Magik*; *Magik–Java interoperability*.
-
-Additional references for the existing stream, collection, and regex guidance:
-*Creating a slotted exemplar*; *Input streams*; *Output streams*;
-*Regular expressions*; *Conditions and condition handling*;
-*Indexed collection classes*.
+This skill provides practical guidance, not a substitute for the target
+release's exact API and syntax. Verify signatures and release-specific behavior
+against documentation installed with the target environment, the Class
+Browser, and established code in the owning application.

@@ -66,6 +66,27 @@ in the destination path or tree. Writing is not thread-safe, and the caller
 must ensure exclusive use of the destination. A concurrent creator could cause
 files to be overwritten. On error, a partial tree can remain.
 
+## Condition generator
+
+`okf_condition_generator` builds an OKF bundle from the conditions registered
+in the current application. Supply a new destination directory:
+
+```magik
+okf_condition_generator.new("C:\temp\conditions-okf").generate()
+```
+
+The bundle contains `errors.md`, `warnings.md`, and `information.md`, each
+with a table of condition name, direct parent, associated data elements, and
+reported message text. Rows are sorted by condition name within each concept;
+the order does not imply taxonomy hierarchy. System-category conditions are
+included in the errors concept so that every registered condition appears in
+the bundle.
+Message arguments are represented by named placeholders such as `{value}`;
+reports that use custom reporter procedures are evaluated with representative
+placeholder values. Message line breaks are flattened to spaces so each report
+remains in one Markdown table cell. Localized messages reflect the active
+language and loaded message resources at generation time.
+
 ## Datamodel generator
 
 `sw_okf_generator` requires `sw_okf` and uses its transitive `sw_markdown`
