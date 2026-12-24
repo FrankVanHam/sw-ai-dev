@@ -120,4 +120,5 @@ their temporary files, including on failure.
 - Install the Smallworld common java file in the local maven repository. As example:
 '''mvn install:install-file -Dfile=C:\Applications\Smallworld\5.3.6.1\electric_office\core\libs\com.gesmallworld.magik.commons-5.3.6.1-80.jar -DgroupId=sw.magik.local -DartifactId=commons -Dversion=5.3.6.1-80 -Dpackaging=jar'''
 - Keep the trailing `*` in the bundle plugin's `Import-Package` instruction so required Java package imports are also detected automatically.
+- Smallworld supplies `commons` and `interop` at runtime. Both use Maven's `provided` scope and are not copied into the product.
 - Run `mvn package` in `sw_ai_dev_prd\modules\sw_markdown\java\markdown` to build the JAR and copy it and the CommonMark and autolink runtime dependency JARs into `sw_ai_dev_prd\libs`.

@@ -1,0 +1,22 @@
+#% text_encoding = iso8859_1
+_package user
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+## Tests the Java-backed MCP server lifecycle.
+def_slotted_exemplar(:mcp_server_test, {}, :test_case)
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+_method mcp_server_test.test_lifecycle()
+	## Starts a server on an available port and stops it.
+	_local server << mcp_server.new(0)
+	_protect
+		server.start()
+		_self.assert_true(server.port() > 0)
+	_protection
+		server.stop()
+	_endprotect
+	server.stop()
+_endmethod
+$

@@ -1,0 +1,1 @@
+CALL mvn -f "%~dp0pom.xml" clean install

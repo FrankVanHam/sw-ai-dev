@@ -24,11 +24,13 @@
       <groupId>sw.magik.local</groupId>
       <artifactId>commons</artifactId>
       <version>5.3.6.1-80</version>
+      <scope>provided</scope>
     </dependency>
     <dependency>
       <groupId>sw.magik.local</groupId>
       <artifactId>interop</artifactId>
       <version>5.3.6.1-80</version>
+      <scope>provided</scope>
     </dependency>
     <dependency>
       <groupId>org.commonmark</groupId>
