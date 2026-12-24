@@ -229,8 +229,10 @@ $
   `keys_and_elements()` instead of repeatedly indexing the collection.
   `_while condition _loop ... _endloop` is also supported.
 - Loop variables exist in the loop body, not the iterator or `_finally`.
-  Do not redeclare them with `_local`. `_finally` runs on normal iterator
-  completion, not as guaranteed cleanup when a loop is exited early.
+  Do not redeclare them with `_local` or assign to them: assigning to a
+  `_for` variable causes a parser error. Copy the value to a local variable
+  if it needs to be reassigned. `_finally` runs on normal iterator completion,
+  not as guaranteed cleanup when a loop is exited early.
 - `_leave` exits the enclosing loop or block; `_continue` advances one loop
   iteration. Labels `@name` disambiguate nested targets; `_with` supplies
   results. `_catch tag` / `_throw tag` transfer control dynamically across

@@ -1,0 +1,371 @@
+#% text_encoding = iso8859_1
+_package user
+$
+
+_pragma(classify_level=restricted, topic={okf, methods})
+## Collects application exemplar and method metadata for OKF generation.
+def_slotted_exemplar(:okf_method_collector, {{:product_filter, _unset}})
+$
+
+_pragma(classify_level=restricted, topic={okf, methods})
+_method okf_method_collector.new(_optional product_names)
+	## Returns a collector for the optional PRODUCT_NAMES filter.
+	_return _clone.init(product_names)
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, methods})
+_private _method okf_method_collector.init(product_names)
+	# Validates and stores the product filter.
+	.product_filter << _self.normalise_product_filter(product_names)
+	_return _self
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, methods})
+_private _method okf_method_collector.normalise_product_filter(product_names)
+	# Validates product names and builds a case-insensitive lookup table.
+	_if product_names _is _unset
+	_then
+		_return _unset
+	_endif
+	_if product_names.is_kind_of?(char16_vector) _orif
+	    product_names.responds_to?(:|elements()|).not
+	_then
+		condition.raise(:error, :string,
+			"Product names must be supplied as a collection")
+	_endif
+	_local filter << equality_hash_table.new()
+	_local count << 0
+	_for product_name _over product_names.elements()
+	_loop
+		_local product_text << product_name
+		_if product_name.is_kind_of?(symbol)
+		_then
+			product_text << product_name.as_charvec()
+		_elif _not product_name.is_kind_of?(char16_vector)
+		_then
+			condition.raise(:error, :string,
+				"Product names must be strings or symbols")
+		_endif
+		_if product_text.size = 0
+		_then
+			condition.raise(:error, :string,
+				"Product names must not be empty")
+		_endif
+		_local key << product_text.uppercase
+		_if filter.includes_key?(key)
+		_then
+			condition.raise(:error, :string,
+				"Product names must not contain duplicates")
+		_endif
+		filter[key] << _true
+		count +<< 1
+	_endloop
+	_if count = 0
+	_then
+		condition.raise(:error, :string,
+			"At least one product name is required when filtering")
+	_endif
+	_return filter
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, methods})
+_method okf_method_collector.int!exemplar_groups()
+	## Collects locally defined methods into product/module/exemplar groups.
+	_local groups << rope.new()
+	_for exemplar, class_global _over _self.int!application_exemplars()
+	_loop
+		_local class_name << write_string(class_global.package.name, ":", class_global.key)
+		_local target << exemplar.define_method_target
+		_local location << _self.metadata_location(target)
+		_if .product_filter _isnt _unset _andif location[1] = "unmapped"
+		_then
+			_continue
+		_endif
+		_if _self.product_selected?(location[1]).not
+		_then
+			_continue
+		_endif
+		_local group << property_list.new()
+		group[:class] << class_name
+		group[:exemplar] << exemplar
+		group[:product] << location[1]
+		group[:module] << location[2]
+		group[:source_module] << target.source_module
+		group[:methods] << rope.new()
+		_for method_object _over _self.int!local_methods(exemplar).elements()
+		_loop
+			group[:methods].add_last(
+				_self.int!method_record(method_object, class_name, location[2]))
+		_endloop
+		groups.add_last(group)
+	_endloop
+	_return groups
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, methods})
+_iter _method okf_method_collector.int!application_exemplars()
+	# Iterates over each exemplar and its defining package global.
+	_for exemplar, global _over _self.collect_package_exemplars(sw:package(:sw), hash_table.new(),
+		hash_table.new(), rope.new())
+	_loop 
+		_loopbody(exemplar, global)
+	_endloop
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, methods})
+_private _iter _method okf_method_collector.collect_package_exemplars(a_package, packages, seen, exemplars)
+	# Recursively iterates package exemplars while avoiding revisits.
+	_if packages.includes_key?(a_package)
+	_then
+		_return _unset
+	_endif
+	packages[a_package] << _true
+	_for name, value _over a_package.fast_keys_and_elements()
+	_loop
+		_if value _isnt _unset _andif value.responds_to?(:exemplar) _andif
+		    (value _is value.exemplar _orif value.exemplar _is sw:mixin) _andif
+		    seen.includes_key?(value).not
+		_then
+			seen[value] << _true
+			_local global << a_package.global_at(name)
+			_loopbody(value, global)
+		_endif
+	_endloop
+	_for child _over a_package.children()
+	_loop
+		_for exemplar, global _over _self.collect_package_exemplars(child, packages, seen, exemplars)
+		_loop
+			_loopbody(exemplar, global)
+		_endloop
+	_endloop
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, methods})
+_method okf_method_collector.int!local_methods(exemplar)
+	# Returns locally defined methods, excluding generated and shared values.
+	_local methods << rope.new()
+	_for method_object _over exemplar.define_method_target.local_methods(_true)
+	_loop
+		_local name << method_object.name
+		_if (name.size > 0 _andif name[1] _is %$) _orif
+		    name.index_of_seq("queued_work!") = 1
+		_then
+			_continue
+		_endif
+		_if method_object.shared_variable?.not _andif
+		    method_object.shared_constant?.not
+		_then
+			methods.add_last(method_object)
+		_endif
+	_endloop
+	_return methods
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, methods})
+_method okf_method_collector.int!method_record(method_object, class_name, exemplar_module)
+	# Extracts the method metadata used to populate the generated index.
+	_local method_record << property_list.new()
+	method_record[:name] << method_object.name.as_charvec()
+	method_record[:private?] << method_object.private?
+	_if sw:slot_access_procedure.is_class_of?(method_object.value) _orif
+	    sw:sys_slot_procedure.is_class_of?(method_object.value) _orif
+		sw:iter_perform_procedure.is_class_of?(method_object.value) _orif 
+		sw:perform_procedure.is_class_of?(method_object.value)
+	_then
+		method_record[:module] << exemplar_module
+		method_record[:classification] << ""
+		method_record[:arguments] << ""
+		method_record[:comment] << ""
+	_else
+		_local method_location << _self.metadata_location(method_object)
+		method_record[:module] << method_location[2]
+		method_record[:classification] << _self.method_classification(method_object, class_name)
+		method_record[:arguments] << _self.int!method_arguments(method_object)
+		_local comments << _self.get_method_public_comments(method_object.name, class_name)
+		_local line_breaks << sw_regexp.new("[" + %newline + %u000D + "]+")
+		method_record[:comment] << line_breaks.replace_all(
+			comments.as_charvec(), " ")
+	_endif
+	_return method_record
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, methods})
+_method okf_method_collector.get_method_public_comments(method_name, class_name)
+	## Returns public comments for METHOD_NAME on CLASS_NAME, or an empty
+	## string when the method finder reports a user_error or no comments.
+	_try 
+		 comments << sw:method_finder.get_method_public_comments(method_name, class_name)
+	_when user_error
+		 comments << _unset
+	_endtry
+	_if comments _is _unset
+	_then
+		_return ""
+	_endif
+	_return comments
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, methods})
+_private _method okf_method_collector.metadata_location(info)
+	# Returns the product/module names from source metadata or the source path.
+	_local source_module << info.source_module
+	_if source_module _isnt _unset _andif source_module.product _isnt _unset
+	_then
+		_return {source_module.product.name.as_charvec(),
+			source_module.name.as_charvec()}
+	_endif
+	_return _self.source_location(info.source_file)
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, methods})
+_private _method okf_method_collector.method_classification(method_object, class_name)
+	# Returns the method's classification level, or an empty string if unknown.
+	_local value << method_object.value
+	_if value.responds_to?(:classify_level)
+	_then
+		_return value.classify_level.as_charvec()
+	_endif
+	_local info << _self.get_method_info(method_object.name, class_name)
+	_if info _is _unset
+	_then
+		_return ""
+	_endif
+	_local topics << info[:topics]
+	_if topics _isnt _unset
+	_then
+		_for topic _over topics.split_by(space_char).elements()
+		_loop
+			_if topic = "basic" _orif topic = "advanced" _orif
+			    topic = "restricted" _orif topic = "debug" _orif
+			    topic = "deprecated"
+			_then
+				_return topic
+			_endif
+		_endloop
+	_endif
+	_return ""
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, methods})
+_private _method okf_method_collector.get_method_info(method_name, class_name)
+	# Returns method information, or _unset when the method finder reports a user_error.
+	_local info
+	_try
+		info << sw:method_finder.get_method_info(method_name, class_name)
+	_when user_error
+		info << _unset
+	_endtry
+	_return info
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, methods})
+_method okf_method_collector.int!method_arguments(method_object)
+	# Formats a procedure's argument list, including optional and gather markers.
+	_local value << method_object.value
+	_if _not value.is_kind_of?(procedure)
+	_then
+		_return ""
+	_endif
+	_local args << value.basic_arglist
+	_local output << internal_text_output_stream.new()
+	_for index, arg _over args.fast_keys_and_elements()
+	_loop
+		_if index > 1
+		_then
+			output.write(", ")
+		_endif
+		_if index = value.num_mandatory_args + 1
+		_then
+			output.write("_optional ")
+		_endif
+		_if value.gather_arg? _andif index = args.size
+		_then
+			output.write("_gather ")
+		_endif
+		output.write(arg.as_charvec())
+	_endloop
+	_return output.string
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, methods})
+_private _method okf_method_collector.product_selected?(product_name)
+	# Tests whether a product passes the configured filter.
+	_if .product_filter _is _unset
+	_then
+		_return _true
+	_endif
+	_return .product_filter.includes_key?(product_name.uppercase)
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, methods})
+_private _method okf_method_collector.source_location(source_file)
+	# Extracts product and module names from a source path or marks them unmapped.
+	_if source_file _is _unset _orif source_file.size = 0
+	_then
+		_return {"unmapped", "unmapped"}
+	_endif
+	_local path << source_file.as_charvec()
+	_if path[1] _is %$
+	_then
+		_local separator << path.index_of(%/)
+		_if separator _is _unset
+		_then
+			separator << path.index_of(%\)
+		_endif
+		_if separator _is _unset
+		_then
+			_return {"unmapped", "unmapped"}
+		_endif
+		_local environment_name << path.subseq(2, separator - 2)
+		_local environment_path << system.getenv(environment_name)
+		_if environment_path _is _unset
+		_then
+			_return {"unmapped", "unmapped"}
+		_endif
+		path << environment_path + path.slice_to_end(separator)
+	_endif
+	path << path.substitute_character(%\, %/)
+	_local components << path.split_by(%/)
+	_local source_index << _unset
+	_for i _over 1.upto(components.size)
+	_loop
+		_if components[i].uppercase = "SOURCE"
+		_then
+			source_index << i
+		_endif
+	_endloop
+	_if source_index _is _unset _orif source_index < 3
+	_then
+		_return {"unmapped", "unmapped"}
+	_endif
+	_local module_name << components[source_index - 1]
+	_local product_name << components[source_index - 2]
+	_if product_name.uppercase = "MODULES"
+	_then
+		_if source_index < 4
+		_then
+			_return {"unmapped", "unmapped"}
+		_endif
+		product_name << components[source_index - 3]
+	_endif
+	_if product_name.size = 0 _orif module_name.size = 0
+	_then
+		_return {"unmapped", "unmapped"}
+	_endif
+	_return {product_name, module_name}
+_endmethod
+$

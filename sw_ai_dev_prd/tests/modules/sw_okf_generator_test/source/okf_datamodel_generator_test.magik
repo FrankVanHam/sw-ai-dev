@@ -683,6 +683,45 @@ _endmethod
 $
 
 _pragma(classify_level=restricted, topic={okf, datamodel})
+_method okf_datamodel_generator_test.test_field_collector_records()
+	## Checks the helper's sorted, filtered field metadata records.
+	_local collection << okf_test_collection.new(:shared,
+		{okf_test_field.new(:z_value, "Z value", :derived),
+		 okf_test_field.new(:meatball, "Meatball"),
+		 okf_test_field.new(:a_value, "A value")})
+	_local records << rope.new()
+	_for record _over okf_datamodel_field_collector.int!field_records(collection, "first / shared")
+	_loop
+		records.add_last(record)
+	_endloop
+	_self.assert_equals(2, records.size)
+	_self.assert_equals("a_value", records[1][:name])
+	_self.assert_equals("A value", records[1][:external_name])
+	_self.assert_equals("alpha", records[1][:category])
+	_self.assert_equals("unknown", records[1][:type_details])
+	_self.assert_equals("", records[1][:relation])
+	_self.assert_equals("z_value", records[2][:name])
+	_self.assert_equals("Z value", records[2][:external_name])
+	_self.assert_equals("derived", records[2][:category])
+	_self.assert_equals("unknown", records[2][:type_details])
+	_self.assert_equals("", records[2][:relation])
+
+	_local missing_label << okf_test_collection.new(:shared,
+		{okf_test_field.new(:unlabelled, _unset)})
+	_local rejected? << _false
+	_try
+		_for record _over okf_datamodel_field_collector.int!field_records(missing_label, "first / shared")
+		_loop
+			records.add_last(record)
+		_endloop
+	_when error
+		rejected? << _true
+	_endtry
+	_self.assert_true(rejected?)
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, datamodel})
 _method okf_datamodel_generator_test.test_field_relations()
 	## Checks target names, views, missing targets and non-join fields.
 	_local target << okf_test_collection.new(:parent_table, {})

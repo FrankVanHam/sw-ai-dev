@@ -1,7 +1,7 @@
 sw_okf_generator_test 1
 
 description
-	Tests Smallworld datamodel and condition OKF generation.
+	Tests Smallworld datamodel, condition and method OKF generation.
 end
 
 requires
@@ -25,4 +25,18 @@ test
 	topics munit,okf,conditions
 	framework munit
 	args okf_condition_generator_test
+end
+
+test
+	name sw_okf_generator_conditions_full
+	topics munit,okf,conditions,slow
+	framework munit
+	args okf_condition_full_test
+end
+
+test
+	name sw_okf_generator_methods
+	topics munit,okf,methods
+	framework munit
+	args okf_method_generator_test
 end

@@ -37,6 +37,7 @@ _method okf_bundle_test.test_root_and_nested_indexes()
 	_self.assert_not_unset(link)
 	_self.assert_true(link.is_kind_of?(md_link))
 	_self.assert_equals("power%20assets/", link.get_destination())
+	_self.assert_unset(link.get_next())
 
 	_local child_index << okf_bundle_writer.int!index_document(child, _unset, "power assets")
 	_local child_heading << child_index.get_first_child()
@@ -48,6 +49,72 @@ _method okf_bundle_test.test_root_and_nested_indexes()
 	_self.assert_equals("power assets", child_title.get_literal())
 	_self.assert_not_unset(child_heading.get_next())
 	_self.assert_true(child_heading.get_next().is_kind_of?(md_bullet_list))
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, markdown})
+_method okf_bundle_test.test_directory_descriptions_in_parent_indexes()
+	## Checks described and undescribed directory links at two levels.
+	_local bundle << okf_bundle.new("Network", "Network assets")
+	_local root << bundle.root_directory
+	_local product << root.add_directory("power", "Product | description")
+	product.add_directory("network", "Module *description*")
+	root.add_directory("other", "")
+	_local index << okf_bundle_writer.int!index_document(root, _unset, "Network")
+	_local list << index.get_last_child()
+	_self.assert_not_unset(list)
+	_local first << list.get_first_child()
+	_self.assert_not_unset(first)
+	_local paragraph << first.get_first_child()
+	_self.assert_not_unset(paragraph)
+	_local link << paragraph.get_first_child()
+	_self.assert_not_unset(link)
+	_self.assert_equals("power/", link.get_destination())
+	_self.assert_not_unset(link.get_next())
+	_self.assert_equals(" - Product | description", link.get_next().get_literal())
+	_local second << first.get_next()
+	_self.assert_not_unset(second)
+	_local other_paragraph << second.get_first_child()
+	_self.assert_not_unset(other_paragraph)
+	_local other_link << other_paragraph.get_first_child()
+	_self.assert_not_unset(other_link)
+	_self.assert_unset(other_link.get_next())
+	_local rejected? << _false
+	_try
+		root.add_directory("bad-description", 1)
+	_when error
+		rejected? << _true
+	_endtry
+	_self.assert_true(rejected?)
+	_self.assert_equals(2, root.int!entries().size)
+
+	_local product_index << okf_bundle_writer.int!index_document(product, _unset, "power")
+	_local product_list << product_index.get_last_child()
+	_self.assert_not_unset(product_list)
+	_local module_item << product_list.get_first_child()
+	_self.assert_not_unset(module_item)
+	_local module_paragraph << module_item.get_first_child()
+	_self.assert_not_unset(module_paragraph)
+	_local module_link << module_paragraph.get_first_child()
+	_self.assert_not_unset(module_link)
+	_self.assert_equals("network/", module_link.get_destination())
+	_self.assert_not_unset(module_link.get_next())
+	_self.assert_equals(" - Module *description*", module_link.get_next().get_literal())
+
+	_local rendered << md_markdown_renderer.new().render(product_index)
+	_local parsed << md_parser.new().parse(rendered)
+	_local parsed_list << parsed.get_last_child()
+	_self.assert_not_unset(parsed_list)
+	_self.assert_true(parsed_list.is_kind_of?(md_bullet_list))
+	_local parsed_item << parsed_list.get_first_child()
+	_self.assert_not_unset(parsed_item)
+	_local parsed_paragraph << parsed_item.get_first_child()
+	_self.assert_not_unset(parsed_paragraph)
+	_local parsed_link << parsed_paragraph.get_first_child()
+	_self.assert_not_unset(parsed_link)
+	_self.assert_equals("network/", parsed_link.get_destination())
+	_self.assert_not_unset(parsed_link.get_next())
+	_self.assert_equals(" - Module *description*", parsed_link.get_next().get_literal())
 _endmethod
 $
 

@@ -3,14 +3,14 @@ _package user
 $
 
 _pragma(classify_level=restricted, topic={okf, conditions})
-## Tests OKF generation from the current condition registry.
+## Tests condition bundle generation with a small fixture.
 def_slotted_exemplar(:okf_condition_generator_test, {}, :test_case)
 $
 
 _pragma(classify_level=restricted, topic={okf, conditions})
-_method okf_condition_generator_test.test_condition_bundle()
-	## Checks complete coverage, category grouping and condition-name order.
-	_local bundle << okf_condition_generator.new("unused").build_bundle()
+_private _method okf_condition_generator_test.check_bundle(generator, expected_count)
+	# Checks grouping, ordering, metadata and rendered table row counts.
+	_local bundle << generator.build_bundle()
 	_local entries << bundle.root_directory.int!entries()
 	_self.assert_equals(3, entries.size)
 	_self.assert_equals("errors.md", entries[1][1])
@@ -85,7 +85,11 @@ _method okf_condition_generator_test.test_condition_bundle()
 			errors_body << table_body
 		_endif
 	_endloop
-	_self.assert_equals(_self.registered_condition_count(), total_rows)
+	_if expected_count _is _unset
+	_then
+		expected_count << _self.registered_condition_count()
+	_endif
+	_self.assert_equals(expected_count, total_rows)
 	_self.assert_true(system_found?)
 	_self.assert_true(warning_found?)
 	_self.assert_true(information_found?)
@@ -119,6 +123,7 @@ $
 
 _pragma(classify_level=restricted, topic={okf, conditions})
 _private _method okf_condition_generator_test.registered_condition_count()
+	# Counts the entries in the current condition hierarchy.
 	_local hierarchy_text << _block
 		_dynamic sw:!output! << internal_text_output_stream.new()
 		condition.print_hierarchy()
@@ -149,5 +154,25 @@ _private _method okf_condition_generator_test.registered_condition_count()
 		line_start << line_end + 1
 	_endloop
 	_return count
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, conditions})
+## Provides a small, deliberately unsorted set of registered conditions.
+def_slotted_exemplar(:okf_condition_fixture_generator, {}, :okf_condition_generator)
+$
+
+_pragma(classify_level=restricted, topic={okf, conditions})
+_private _method okf_condition_fixture_generator.conditions_in_hierarchy()
+	# Returns conditions spanning all three output groups.
+	_return {condition.new(:system), condition.new(:obsolete),
+		condition.new(:open_fail), condition.new(:end_of_file)}
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, conditions})
+_method okf_condition_generator_test.test_condition_bundle()
+	## Checks grouping, ordering and condition details using a small fixture.
+	_self.check_bundle(okf_condition_fixture_generator.new("unused"), 4)
 _endmethod
 $

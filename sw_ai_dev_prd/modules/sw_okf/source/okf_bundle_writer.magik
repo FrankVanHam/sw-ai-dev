@@ -114,6 +114,10 @@ _method okf_bundle_writer.int!index_document(directory, metadata, heading)
 			_if value.is_kind_of?(okf_directory)
 			_then
 				destination << destination + "/"
+				description << value.int!description()
+				_if description _isnt _unset _andif description.size = 0
+				_then description << _unset
+				_endif
 			_else
 				_local concept_title << value.int!metadata_scalar("title")
 				_if concept_title _isnt _unset

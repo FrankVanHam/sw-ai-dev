@@ -1,0 +1,406 @@
+#% text_encoding = iso8859_1
+_package user
+$
+
+_pragma(classify_level=basic, topic={okf, methods})
+## Generates an OKF bundle describing locally defined methods in the current application.
+def_slotted_exemplar(:okf_method_generator,
+	{{:output_directory, _unset}, {:collector, _unset}})
+$
+
+_pragma(classify_level=basic, topic={okf, methods})
+_method okf_method_generator.new(output_directory, _optional product_names)
+	## Creates a generator for methods defined in the selected products.
+	##
+	## OUTPUT_DIRECTORY is a non-empty char16_vector path for a bundle
+	## directory that does not yet exist. PRODUCT_NAMES is an optional
+	## non-empty collection of product-name char16_vectors or symbols; when
+	## omitted, methods from all products are included. Duplicate names and
+	## invalid input values raise an error. Returns an
+	## okf_method_generator.
+	_return _clone.init(output_directory, product_names)
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, methods})
+_private _method okf_method_generator.init(output_directory, product_names)
+	# Validates the output path and initialises the method collector.
+	_if _not output_directory.is_kind_of?(char16_vector) _orif
+	    output_directory.size = 0
+	_then
+		condition.raise(:error, :string, "Expected a non-empty OKF output path")
+	_endif
+	.output_directory << output_directory.copy()
+	.collector << okf_method_collector.new(product_names)
+	_return _self
+_endmethod
+$
+
+_pragma(classify_level=basic, topic={okf, methods})
+_method okf_method_generator.generate()
+	## Writes the method bundle to the configured path and returns _unset.
+	##
+	## The destination directory must not exist. Enumeration errors and
+	## unhandled comment lookup errors propagate; bundle writing starts after
+	## enumeration completes.
+	_local bundle << _self.build_bundle()
+	bundle.write_new(.output_directory)
+	_return _unset
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, methods})
+_method okf_method_generator.build_bundle()
+	## Builds and returns an okf_bundle from the current application's local
+	## methods, grouped by product, module, and exemplar.
+	_local groups << _self.exemplar_groups()
+	_local bundle << okf_bundle.new("Smallworld methods",
+		"Index of locally defined methods grouped by exemplar product and module.")
+	bundle.put_metadata("okf_version", "0.3")
+	_local root << bundle.root_directory
+	root.generate_index()
+	_local timestamp << md_yaml_front_matter_block.new().utc_now()
+	_local sorted_groups << _self.sorted_exemplar_groups(groups)
+	_local current_product << _unset
+	_local current_module << _unset
+	_local current_product_info << _unset
+	_local product_directory << _unset
+	_local module_directory << _unset
+	_for group _over sorted_groups.elements()
+	_loop
+		_if current_product _is _unset _orif current_product ~= group[:product]
+		_then
+			current_product << group[:product]
+			current_module << _unset
+			current_product_info << _self.product_info(group)
+			_local sub_dir << _self.directory_component(current_product)
+			product_directory << root.add_directory(sub_dir,
+				_self.index_description(current_product_info))
+			product_directory.generate_index()
+		_endif
+		_if current_module _is _unset _orif current_module ~= group[:module]
+		_then
+			current_module << group[:module]
+			_local module_info << _self.module_info(group, current_product_info)
+			module_directory << product_directory.add_directory(
+				_self.directory_component(current_module), _self.index_description(module_info))
+			module_directory.generate_index()
+		_endif
+		module_directory.add_concept(
+			_self.exemplar_filename(group[:class]),
+			_self.exemplar_concept(group, timestamp))
+	_endloop
+	_return bundle
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, methods})
+_private _method okf_method_generator.sorted_exemplar_groups(groups)
+	# Sorts exemplar groups by product, module and class.
+	_return sorted_collection.new_from(groups,
+		_proc(a, b)
+			>> _if a[:product] = b[:product]
+			_then
+				>> _if a[:module] = b[:module]
+				_then
+					>> a[:class].as_charvec() _cf b[:class].as_charvec()
+				_else
+					>> a[:module] _cf b[:module]
+				_endif
+			_else
+				>> a[:product] _cf b[:product]
+			_endif
+		_endproc)
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, methods})
+_private _method okf_method_generator.exemplar_groups()
+	# Collects the exemplar groups used to construct the bundle.
+	_return .collector.int!exemplar_groups()
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, methods})
+_iter _method okf_method_generator.int!application_exemplars()
+	# Forwards exemplar discovery to the collector.
+	_for exemplar, global _over .collector.int!application_exemplars()
+	_loop
+		_loopbody(exemplar, global)
+	_endloop
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, methods})
+_method okf_method_generator.int!local_methods(exemplar)
+	# Forwards local method discovery to the collector.
+	_return .collector.int!local_methods(exemplar)
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, methods})
+_method okf_method_generator.int!method_record(method_object, class_name, exemplar_module)
+	# Forwards method metadata collection to the collector.
+	_return .collector.int!method_record(method_object, class_name, exemplar_module)
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, methods})
+_method okf_method_generator.get_method_public_comments(method_name, class_name)
+	## Returns the public comments for METHOD_NAME on CLASS_NAME, or an empty
+	## string when the method finder reports a user_error or no comments.
+	_return .collector.get_method_public_comments(method_name, class_name)
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, methods})
+_method okf_method_generator.int!method_arguments(method_object)
+	# Forwards argument formatting to the collector.
+	_return .collector.int!method_arguments(method_object)
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, methods})
+_private _method okf_method_generator.product_info(group)
+	# Resolves a group's product from its source module or product name.
+	_local source_module << group[:source_module]
+	_if source_module _isnt _unset _andif source_module.product _isnt _unset
+	_then
+		_return source_module.product
+	_endif
+	_if group[:product] = "unmapped"
+	_then
+		_return _unset
+	_endif
+	_for product _over sw:smallworld_product.products.fast_elements()
+	_loop
+		_if product.name.as_charvec().uppercase = group[:product].uppercase
+		_then
+			_return product
+		_endif
+	_endloop
+	_return _unset
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, methods})
+_private _method okf_method_generator.module_info(group, product)
+	# Resolves the module represented by a group when product metadata exists.
+	_local source_module << group[:source_module]
+	_if source_module _isnt _unset _andif product _isnt _unset _andif
+	    source_module.product _is product
+	_then
+		_return source_module
+	_endif
+	_if product _isnt _unset _andif group[:module] ~= "unmapped"
+	_then
+		_for a_module _over product.defined_modules.fast_elements()
+		_loop
+			_if a_module.name.as_charvec().uppercase = group[:module].uppercase
+			_then
+				_return a_module
+			_endif
+		_endloop
+	_endif
+	_return _unset
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, methods})
+_private _method okf_method_generator.index_description(info)
+	# Returns a trimmed one-line description, or _unset when none is available.
+	_if info _is _unset
+	_then
+		_return _unset
+	_endif
+	_local description << _self.single_line(info.description).trim_spaces()
+	_if description.size = 0
+	_then
+		_return _unset
+	_endif
+	_return description
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, methods})
+_private _method okf_method_generator.exemplar_concept(group, timestamp)
+	# Builds a Markdown concept containing an exemplar's hierarchy and methods.
+	_local body << md_document.new()
+	_local class_comment << _self.add_exemplar_header(body, group)
+	_self.add_method_table(body, group[:methods])
+	_local concept << okf_concept.new("Smallworld Method", body)
+	_self.add_exemplar_metadata(concept, group[:class], class_comment, timestamp)
+	_return concept
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, methods})
+_private _method okf_method_generator.add_exemplar_header(body, group)
+	# Adds the exemplar heading, public comment and class hierarchy.
+	_local class_name << group[:class]
+	_local heading << md_heading.new()
+	heading.set_level(1)
+	heading.append_child(md_text.new(class_name.as_charvec()))
+	body.append_child(heading)
+	_local class_comment << _self.single_line(_self.get_class_public_comments(class_name))
+	_if class_comment.size > 0
+	_then
+		_local comment_heading << md_heading.new()
+		comment_heading.set_level(2)
+		comment_heading.append_child(md_text.new("Class comment"))
+		body.append_child(comment_heading)
+		_local comment_paragraph << md_paragraph.new()
+		comment_paragraph.append_child(md_text.new(class_comment))
+		body.append_child(comment_paragraph)
+	_endif
+	_local ancestry << _self.class_hierarchy(group[:exemplar])
+	_local ancestry_heading << md_heading.new()
+	ancestry_heading.set_level(2)
+	ancestry_heading.append_child(md_text.new("Class hierarchy"))
+	body.append_child(ancestry_heading)
+	_local ancestry_block << md_fenced_code_block.new()
+	ancestry_block.set_literal(ancestry)
+	body.append_child(ancestry_block)
+	_return class_comment
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, methods})
+_private _method okf_method_generator.add_method_table(body, methods)
+	# Adds a table of methods sorted by name.
+	_local table << md_table_block.new()
+	_local table_head << md_table_head.new()
+	_local header << md_table_row.new()
+	_self.add_cell(header, "Method name", _true)
+	_self.add_cell(header, "Defining module", _true)
+	_self.add_cell(header, "Private", _true)
+	_self.add_cell(header, "Classification", _true)
+	_self.add_cell(header, "Arguments", _true)
+	_self.add_cell(header, "Comment", _true)
+	table_head.append_child(header)
+	table.append_child(table_head)
+	_local table_body << md_table_body.new()
+	_local sorted_methods << sorted_collection.new_from(methods,
+		_proc(a, b) >> a[:name] _cf b[:name] _endproc)
+	_for method_record _over sorted_methods.elements()
+	_loop
+		_local row << md_table_row.new()
+		_self.add_cell(row, method_record[:name], _false)
+		_self.add_cell(row, method_record[:module], _false)
+		_local private_text << "false"
+		_if method_record[:private?]
+		_then
+			private_text << "true"
+		_endif
+		_self.add_cell(row, private_text, _false)
+		_self.add_cell(row, method_record[:classification], _false)
+		_self.add_cell(row, method_record[:arguments], _false)
+		_self.add_cell(row, method_record[:comment], _false)
+		table_body.append_child(row)
+	_endloop
+	table.append_child(table_body)
+	body.append_child(table)
+	_return _unset
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, methods})
+_private _method okf_method_generator.add_exemplar_metadata(concept, class_name, class_comment, timestamp)
+	# Adds the exemplar's title, description, sources and generation metadata.
+	concept.put_metadata("title", class_name.as_charvec())
+	_local description << "Locally defined methods for exemplar " + class_name.as_charvec() + "."
+	_if class_comment.size > 0
+	_then
+		description << description + " " + class_comment
+	_endif
+	concept.put_metadata("description", description)
+	concept.put_metadata("tags", {"methods", "exemplar"})
+	concept.put_metadata_mapping("sources", {"resource"},
+		{"Smallworld method finder"}, _true)
+	concept.put_metadata_mapping("generated", {"by", "at"},
+		{"sw_okf_generator/1", timestamp}, _false)
+	_return _unset
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, methods})
+_private _method okf_method_generator.get_class_public_comments(class_name)
+	# Returns the class comment, or _unset when the method finder reports a user_error.
+	_local class_comment
+	_try
+		class_comment << sw:method_finder.get_class_public_comments(class_name)
+	_when user_error
+		class_comment << _unset
+	_endtry
+	_return class_comment
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, methods})
+_private _method okf_method_generator.class_hierarchy(exemplar)
+	# Returns the exemplar ancestry as text.
+	_dynamic sw:!output! << internal_text_output_stream.new()
+	sw:print_ancestry(exemplar)
+	_return sw:!output!.string
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, methods})
+_private _method okf_method_generator.text_or_empty(text)
+	# Converts _unset to an empty string and other values to char16_vectors.
+	_if text _is _unset
+	_then
+		_return ""
+	_endif
+	_return text.as_charvec()
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, methods})
+_private _method okf_method_generator.single_line(text)
+	# Replaces line breaks with spaces, returning an empty string for _unset.
+	_if text _is _unset
+	_then
+		_return ""
+	_endif
+	_local line_breaks << sw_regexp.new("[" + %newline + %u000D + "]+")
+	_return line_breaks.replace_all(text.as_charvec(), " ")
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, methods})
+_private _method okf_method_generator.directory_component(name)
+	# Sanitises a name for use as a directory component.
+	_local safe_name << sw_regexp.new("[^A-Za-z0-9 _.-]").replace_all(name, "-")
+	_if safe_name.size = 0
+	_then
+		safe_name << "unmapped"
+	_endif
+	_return system.validate_as_file_name(safe_name)
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, methods})
+_private _method okf_method_generator.exemplar_filename(class_name)
+	# Creates a filesystem-safe Markdown filename for an exemplar.
+	_local safe_name << sw_regexp.new("[^A-Za-z0-9 _.-]").replace_all(
+		class_name.as_charvec(), "-")
+	safe_name << system.validate_as_file_name(safe_name)
+	_return safe_name + ".md"
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, methods})
+_private _method okf_method_generator.add_cell(row, text, header?)
+	# Appends a Markdown table cell, omitting its text when empty.
+	_local cell << md_table_cell.new()
+	cell.set_header(header?)
+	_local value << _self.text_or_empty(text)
+	_if value.size > 0
+	_then
+		cell.append_child(md_text.new(value))
+	_endif
+	row.append_child(cell)
+	_return _unset
+_endmethod
+$

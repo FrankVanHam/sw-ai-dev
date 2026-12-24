@@ -1,0 +1,15 @@
+#% text_encoding = iso8859_1
+_package user
+$
+
+_pragma(classify_level=restricted, topic={okf, conditions})
+## Tests condition bundle generation against the complete current registry.
+def_slotted_exemplar(:okf_condition_full_test, {}, :okf_condition_generator_test)
+$
+
+_pragma(classify_level=restricted, topic={okf, conditions})
+_method okf_condition_full_test.test_condition_bundle()
+	## Checks full registry coverage, grouping, ordering and condition details.
+	_self.check_bundle(okf_condition_generator.new("unused"), _unset)
+_endmethod
+$

@@ -6,4 +6,5 @@ end
 
 requires
 	sw_okf
+	method_finder
 end

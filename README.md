@@ -14,5 +14,6 @@ The sw_okf module builds concept documents and bundle trees. [OKF](docs/okf.md)
 
 # OKF generation
 The `sw_okf_generator` module includes `okf_datamodel_generator` for dataset
-schemas and `okf_condition_generator` for the current application's condition
-taxonomy. [OKF Datamodel](docs/okf_datamodel.md) · [Condition generator](docs/okf.md#condition-generator)
+schemas, `okf_condition_generator` for the current application's condition
+taxonomy, and `okf_method_generator` for locally defined methods.
+[Datamodel generator](docs/okf_datamodel_generator.md) · [Condition generator](docs/okf_condition_generator.md) · [Method generator](docs/okf_method_generator.md)

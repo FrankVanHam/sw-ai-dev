@@ -1,0 +1,536 @@
+#% text_encoding = iso8859_1
+_package user
+$
+
+_pragma(classify_level=restricted, topic={okf, methods})
+## Tests OKF generation from the current application's local methods.
+def_slotted_exemplar(:okf_method_generator_test, {}, :test_case)
+$
+
+_pragma(classify_level=restricted, topic={okf, methods})
+## Restricts bundle generation to a known exemplar for index tests.
+def_slotted_exemplar(:okf_test_index_generator, {}, :okf_method_generator)
+$
+
+_pragma(classify_level=restricted, topic={okf, methods})
+_private _method okf_test_index_generator.exemplar_groups()
+	_local a_module << sw:sw_module_manager.module(:sw_okf_generator)
+	_local group << property_list.new()
+	group[:class] << "user:okf_method_generator"
+	group[:exemplar] << okf_method_generator
+	group[:product] << a_module.product.name.as_charvec()
+	group[:module] << a_module.name.as_charvec()
+	group[:source_module] << a_module
+	group[:methods] << rope.new()
+	_return {group}
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, methods})
+## Exercises product and module lookup when source-module metadata is absent.
+def_slotted_exemplar(:okf_test_lookup_generator, {}, :okf_test_index_generator)
+$
+
+_pragma(classify_level=restricted, topic={okf, methods})
+_private _method okf_test_lookup_generator.exemplar_groups()
+	_local groups << _super.exemplar_groups()
+	groups[1][:source_module] << _unset
+	_return groups
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, methods})
+## Supplies public and private methods for concept table tests.
+def_slotted_exemplar(:okf_test_visibility_generator, {}, :okf_test_index_generator)
+$
+
+_pragma(classify_level=restricted, topic={okf, methods})
+_private _method okf_test_visibility_generator.exemplar_groups()
+	_local groups << _super.exemplar_groups()
+	_for selector _over {:|init()|, :|new()|}.elements()
+	_loop
+		_local method_object << okf_method_generator.method_table.method_at(selector)
+		groups[1][:methods].add_last(_self.int!method_record(
+			method_object, "user:okf_method_generator", "sw_okf_generator"))
+	_endloop
+	_return groups
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, methods})
+## Supplies a class name unknown to the method finder.
+def_slotted_exemplar(:okf_test_missing_class_generator, {}, :okf_test_index_generator)
+$
+
+_pragma(classify_level=restricted, topic={okf, methods})
+_private _method okf_test_missing_class_generator.exemplar_groups()
+	_local groups << _super.exemplar_groups()
+	groups[1][:class] << "user:okf_finder_missing_fixture"
+	_return groups
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, methods})
+## Supplies unsorted groups for bundle ordering tests.
+def_slotted_exemplar(:okf_test_unsorted_generator, {}, :okf_method_generator)
+$
+
+_pragma(classify_level=restricted, topic={okf, methods})
+_private _method okf_test_unsorted_generator.exemplar_groups()
+	_local groups << rope.new()
+	_for fixture _over {
+		{"b-product", "a-module", "user:okf_method_generator", okf_method_generator},
+		{"a-product", "b-module", "user:okf_method_generator", okf_method_generator},
+		{"a-product", "a-module", "user:okf_method_generator", okf_method_generator},
+		{"a-product", "a-module", "user:okf_method_collector", okf_method_collector}
+	}.elements()
+	_loop
+		_local group << property_list.new()
+		group[:product] << fixture[1]
+		group[:module] << fixture[2]
+		group[:class] << fixture[3]
+		group[:exemplar] << fixture[4]
+		group[:source_module] << _unset
+		group[:methods] << rope.new()
+		groups.add_last(group)
+	_endloop
+	_return groups
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, methods})
+## Supplies a mixin for package discovery tests.
+def_mixin(:okf_test_method_mixin)
+$
+
+_pragma(classify_level=restricted, topic={okf, methods})
+## Supplies a generated slot accessor for method metadata tests.
+def_slotted_exemplar(:okf_method_slot_fixture, {{:test_slot, _unset}})
+$
+
+_pragma(classify_level=restricted, topic={okf, methods})
+okf_method_slot_fixture.define_slot_access(:test_slot, :writable)
+$
+
+_pragma(classify_level=restricted, topic={okf, methods})
+_method okf_method_generator_test.test_bundle_groups_sorted_by_product_module_and_class()
+	## Builds product, module and exemplar entries in sorted order.
+	_local generator << okf_test_unsorted_generator.new("unused-output")
+	_local bundle << generator.build_bundle()
+	_local products << bundle.root_directory.int!entries()
+	_self.assert_equals(2, products.size)
+	_self.assert_equals("a-product", products[1][1])
+	_self.assert_equals("b-product", products[2][1])
+	_local modules << products[1][2].int!entries()
+	_self.assert_equals(2, modules.size)
+	_self.assert_equals("a-module", modules[1][1])
+	_self.assert_equals("b-module", modules[2][1])
+	_local concepts << modules[1][2].int!entries()
+	_self.assert_equals(2, concepts.size)
+	_self.assert_equals("user:okf_method_collector", concepts[1][2].int!metadata_scalar("title"))
+	_self.assert_equals("user:okf_method_generator", concepts[2][2].int!metadata_scalar("title"))
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, methods})
+_method okf_method_generator_test.test_product_and_module_index_descriptions()
+	## Checks product and module descriptions on their parent index links.
+	_local token << system.create_temp_file("okf-method-generator")
+	_protect
+		_local generator << okf_test_index_generator.new(token + ".dir")
+		_local bundle << generator.build_bundle()
+		_local root << bundle.root_directory
+		_local products << root.int!entries()
+		_self.assert_equals(1, products.size)
+		_local product << products[1][2]
+		_local modules << product.int!entries()
+		_self.assert_equals(1, modules.size)
+
+		_local root_index << okf_bundle_writer.int!index_document(root, _unset, "Methods")
+		_local root_list << root_index.get_last_child()
+		_self.assert_not_unset(root_list)
+		_local product_item << root_list.get_first_child()
+		_self.assert_not_unset(product_item)
+		_local product_paragraph << product_item.get_first_child()
+		_self.assert_not_unset(product_paragraph)
+		_local product_link << product_paragraph.get_first_child()
+		_self.assert_not_unset(product_link)
+		_self.assert_equals(products[1][1] + "/", product_link.get_destination())
+		_self.assert_not_unset(product_link.get_next())
+		_self.assert_equals(" - Provides support for AI assisted development in Smallworld",
+			product_link.get_next().get_literal())
+
+		_local product_index << okf_bundle_writer.int!index_document(product, _unset, products[1][1])
+		_local product_list << product_index.get_last_child()
+		_self.assert_not_unset(product_list)
+		_local module_item << product_list.get_first_child()
+		_self.assert_not_unset(module_item)
+		_local module_paragraph << module_item.get_first_child()
+		_self.assert_not_unset(module_paragraph)
+		_local module_link << module_paragraph.get_first_child()
+		_self.assert_not_unset(module_link)
+		_self.assert_equals(modules[1][1] + "/", module_link.get_destination())
+		_self.assert_not_unset(module_link.get_next())
+		_self.assert_equals(" - Generates OKF bundles from Smallworld application metadata.",
+			module_link.get_next().get_literal())
+	_protection
+		system.unlink(token)
+	_endprotect
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, methods})
+_method okf_method_generator_test.test_index_description_lookup_without_source_module()
+	## Resolves registered product and module metadata by name.
+	_local token << system.create_temp_file("okf-method-generator")
+	_protect
+		_local generator << okf_test_lookup_generator.new(token + ".dir")
+		_local bundle << generator.build_bundle()
+		_local products << bundle.root_directory.int!entries()
+		_self.assert_equals(1, products.size)
+		_local product << products[1][2]
+		_self.assert_equals("Provides support for AI assisted development in Smallworld",
+			product.int!description())
+		_local modules << product.int!entries()
+		_self.assert_equals(1, modules.size)
+		_self.assert_equals("Generates OKF bundles from Smallworld application metadata.",
+			modules[1][2].int!description())
+	_protection
+		system.unlink(token)
+	_endprotect
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, methods})
+_method okf_method_generator_test.test_index_includes_class_comment()
+	## Checks that the module index includes the exemplar's public comment.
+	_local token << system.create_temp_file("okf-method-generator")
+	_protect
+		_local generator << okf_test_index_generator.new(token + ".dir")
+		_local bundle << generator.build_bundle()
+		_local products << bundle.root_directory.int!entries()
+		_self.assert_equals(1, products.size)
+		_local modules << products[1][2].int!entries()
+		_self.assert_equals(1, modules.size)
+		_local directory << modules[1][2]
+		_local concepts << directory.int!entries()
+		_self.assert_equals(1, concepts.size)
+		_self.assert_equals("user-okf_method_generator.md", concepts[1][1])
+		_local description << concepts[1][2].int!metadata_scalar("description")
+		_local expected << "Generates an OKF bundle describing locally defined methods in the current application."
+		_self.assert_not_unset(description.index_of_seq(expected))
+
+		_local index << okf_bundle_writer.int!index_document(directory, _unset, "test-module")
+		_local rendered << md_markdown_renderer.new().render(index)
+		_self.assert_not_unset(rendered.index_of_seq(expected))
+		_local parsed << md_parser.new().parse(rendered)
+		_local list << parsed.get_last_child()
+		_self.assert_not_unset(list)
+		_self.assert_true(list.is_kind_of?(md_bullet_list))
+		_local item << list.get_first_child()
+		_self.assert_not_unset(item)
+		_local paragraph << item.get_first_child()
+		_self.assert_not_unset(paragraph)
+		_local link << paragraph.get_first_child()
+		_self.assert_not_unset(link)
+		_self.assert_true(link.is_kind_of?(md_link))
+		_self.assert_equals("user-okf_method_generator.md", link.get_destination())
+	_protection
+		system.unlink(token)
+	_endprotect
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, methods})
+_method okf_method_generator_test.test_unknown_class_comment()
+	## Builds a concept without a class comment when the finder reports an error.
+	_local missing_class << "user:okf_finder_missing_fixture"
+	_local raised? << _false
+	_try
+		sw:method_finder.get_class_public_comments(missing_class)
+	_when user_error
+		raised? << _true
+	_endtry
+	_self.assert_true(raised?)
+
+	_local generator << okf_test_missing_class_generator.new("unused-output")
+	_local bundle << generator.build_bundle()
+	_local products << bundle.root_directory.int!entries()
+	_self.assert_equals(1, products.size)
+	_local modules << products[1][2].int!entries()
+	_self.assert_equals(1, modules.size)
+	_local concepts << modules[1][2].int!entries()
+	_self.assert_equals(1, concepts.size)
+	_local concept << concepts[1][2]
+	_self.assert_equals("Locally defined methods for exemplar " + missing_class + ".",
+		concept.int!metadata_scalar("description"))
+	_local rendered << md_markdown_renderer.new().render(concept.as_document())
+	_self.assert_unset(rendered.index_of_seq("Class comment"))
+	_self.assert_not_unset(rendered.index_of_seq("Class hierarchy"))
+	_self.assert_not_unset(rendered.index_of_seq("Method name"))
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, methods})
+_method okf_method_generator_test.test_method_table_private_values()
+	## Checks public and private method values in a rendered concept table.
+	_local bundle << okf_test_visibility_generator.new("unused-output").build_bundle()
+	_local products << bundle.root_directory.int!entries()
+	_self.assert_equals(1, products.size)
+	_local modules << products[1][2].int!entries()
+	_self.assert_equals(1, modules.size)
+	_local concepts << modules[1][2].int!entries()
+	_self.assert_equals(1, concepts.size)
+	_local rendered << md_markdown_renderer.new().render(concepts[1][2].as_document())
+	_self.assert_not_unset(rendered.index_of_seq("|---|---|---|---|---|---|"))
+	_local parsed << md_parser.new().parse(rendered)
+	_local table << parsed.get_last_child()
+	_self.assert_not_unset(table)
+	_self.assert_true(table.is_kind_of?(md_table_block))
+	_local row << table.get_last_child().get_first_child()
+	_self.assert_not_unset(row)
+	_local name_cell << row.get_first_child()
+	_self.assert_not_unset(name_cell)
+	_self.assert_not_unset(name_cell.get_first_child())
+	_self.assert_equals("init()", name_cell.get_first_child().get_literal())
+	_local module_cell << name_cell.get_next()
+	_self.assert_not_unset(module_cell)
+	_local private_cell << module_cell.get_next()
+	_self.assert_not_unset(private_cell)
+	_self.assert_not_unset(private_cell.get_first_child())
+	_self.assert_equals("true", private_cell.get_first_child().get_literal())
+	row << row.get_next()
+	_self.assert_not_unset(row)
+	name_cell << row.get_first_child()
+	_self.assert_not_unset(name_cell)
+	_self.assert_not_unset(name_cell.get_first_child())
+	_self.assert_equals("new()", name_cell.get_first_child().get_literal())
+	module_cell << name_cell.get_next()
+	_self.assert_not_unset(module_cell)
+	private_cell << module_cell.get_next()
+	_self.assert_not_unset(private_cell)
+	_self.assert_not_unset(private_cell.get_first_child())
+	_self.assert_equals("false", private_cell.get_first_child().get_literal())
+	_self.assert_unset(row.get_next())
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, methods})
+_method okf_method_generator_test.test_collector_product_filter_and_groups()
+	## Collects method records for the selected product, ignoring name case.
+	_local a_module << sw:sw_module_manager.module(:sw_okf_generator)
+	_local product_name << a_module.product.name.as_charvec()
+	_local collector << okf_method_collector.new({product_name.uppercase})
+	_local groups << collector.int!exemplar_groups()
+	_local found_generator? << _false
+	_for group _over groups.elements()
+	_loop
+		_self.assert_equals(product_name.uppercase, group[:product].uppercase)
+		_if group[:exemplar] _is okf_method_generator
+		_then
+			found_generator? << _true
+			_self.assert_equals("user:okf_method_generator", group[:class])
+			_self.assert_equals(a_module.name.as_charvec(), group[:module])
+			_self.assert_true(group[:source_module] _is a_module)
+			_local found_new? << _false
+			_for record _over group[:methods].elements()
+			_loop
+				_if record[:name] = "new()"
+				_then
+					found_new? << _true
+					_self.assert_true(record[:private?].not)
+					_self.assert_unset(record[:comment].index_of(%newline))
+				_endif
+			_endloop
+			_self.assert_true(found_new?)
+		_endif
+	_endloop
+	_self.assert_true(found_generator?)
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, methods})
+_method okf_method_generator_test.test_generator_uses_product_filter()
+	## Produces no product directories when the selected product is absent.
+	_local product_name << sw:sw_module_manager.module(:sw_okf_generator).product.name.as_charvec()
+	_local absent_product << product_name + "-not-a-registered-product"
+	_local generator << okf_method_generator.new("unused-output", {absent_product})
+	_local bundle << generator.build_bundle()
+	_self.assert_equals(0, bundle.root_directory.int!entries().size)
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, methods})
+_method okf_method_generator_test.test_slot_accessor_metadata()
+	## Uses the exemplar module and skips finder metadata for slot accessors.
+	_local token << system.create_temp_file("okf-method-generator")
+	_protect
+		_local generator << _self.temporary_generator(token)
+		_for selector _over {:test_slot, :|test_slot<<|}.elements()
+		_loop
+			_local accessor << okf_method_slot_fixture.method_table.method_at(selector)
+			_self.assert_not_unset(accessor)
+			_self.assert_true(sw:slot_access_procedure.is_class_of?(accessor.value))
+			_local record << generator.int!method_record(
+				accessor, "not-a-finder-class", "exemplar-module")
+			_self.assert_equals(selector.as_charvec(), record[:name])
+			_self.assert_equals("exemplar-module", record[:module])
+			_self.assert_equals(accessor.private?, record[:private?])
+			_self.assert_equals("", record[:classification])
+			_self.assert_equals("", record[:arguments])
+			_self.assert_equals("", record[:comment])
+		_endloop
+	_protection
+		system.unlink(token)
+	_endprotect
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, methods})
+okf_method_generator_test.define_method(:|$internal_fixture()|, _proc()
+	_return _unset
+_endproc, _false)
+$
+
+_pragma(classify_level=restricted, topic={okf, methods})
+okf_method_generator_test.define_method(:|fixture$allowed()|, _proc()
+	_return _unset
+_endproc, _false)
+$
+
+_pragma(classify_level=restricted, topic={okf, methods})
+okf_method_generator_test.define_method(:|queued_work!fixture()|, _proc()
+	_return _unset
+_endproc, _false)
+$
+
+_pragma(classify_level=restricted, topic={okf, methods})
+okf_method_generator_test.define_method(:|fixture!queued_work!allowed()|, _proc()
+	_return _unset
+_endproc, _false)
+$
+
+_pragma(classify_level=restricted, topic={okf, methods})
+_method okf_method_generator_test.test_internal_method_filter()
+	## Excludes internal prefixes without excluding the same text elsewhere.
+	_local token << system.create_temp_file("okf-method-generator")
+	_protect
+		_local exemplar << okf_method_generator_test
+		_self.assert_not_unset(exemplar.method_table.method_at(:|$internal_fixture()|))
+		_self.assert_not_unset(exemplar.method_table.method_at(:|fixture$allowed()|))
+		_self.assert_not_unset(exemplar.method_table.method_at(:|queued_work!fixture()|))
+		_self.assert_not_unset(exemplar.method_table.method_at(:|fixture!queued_work!allowed()|))
+		_local found_internal? << _false
+		_local found_allowed? << _false
+		_local found_queued? << _false
+		_local found_queued_elsewhere? << _false
+		_local generator << _self.temporary_generator(token)
+		_for method_object _over generator.int!local_methods(exemplar).elements()
+		_loop
+			_if method_object.name _is :|$internal_fixture()|
+			_then
+				found_internal? << _true
+			_elif method_object.name _is :|fixture$allowed()|
+			_then
+				found_allowed? << _true
+			_elif method_object.name _is :|queued_work!fixture()|
+			_then
+				found_queued? << _true
+			_elif method_object.name _is :|fixture!queued_work!allowed()|
+			_then
+				found_queued_elsewhere? << _true
+			_endif
+		_endloop
+		_self.assert_true(found_internal?.not)
+		_self.assert_true(found_allowed?)
+		_self.assert_true(found_queued?.not)
+		_self.assert_true(found_queued_elsewhere?)
+	_protection
+		system.unlink(token)
+	_endprotect
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, methods})
+_method okf_method_generator_test.test_package_exemplar_discovery()
+	## Finds exemplars and mixins once, without including ordinary instances.
+	_local token << system.create_temp_file("okf-method-generator")
+	_protect
+		_local generator << _self.temporary_generator(token)
+		_local test_count << 0
+		_local object_count << 0
+		_local mixin_count << 0
+		_local instance_found? << _false
+		_self.assert_true(okf_test_method_mixin.exemplar _is sw:mixin)
+		_for exemplar, global _over generator.int!application_exemplars()
+		_loop
+			_if exemplar _is okf_method_generator_test
+			_then
+				test_count +<< 1
+			_endif
+			_if exemplar _is sw:object
+			_then
+				object_count +<< 1
+			_endif
+			_if exemplar _is okf_test_method_mixin
+			_then
+				mixin_count +<< 1
+				_self.assert_equals(:okf_test_method_mixin, global.key)
+			_endif
+			_if exemplar _is _self
+			_then
+				instance_found? << _true
+			_endif
+		_endloop
+		_self.assert_equals(1, test_count)
+		_self.assert_equals(1, object_count)
+		_self.assert_equals(1, mixin_count)
+		_self.assert_true(instance_found?.not)
+	_protection
+		system.unlink(token)
+	_endprotect
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, methods})
+_method okf_method_generator_test.test_local_private_method_arguments()
+	## Checks private local methods and mandatory, optional and gathered arguments.
+	_local token << system.create_temp_file("okf-method-generator")
+	_protect
+		_local fixture << _unset
+		_local generator << _self.temporary_generator(token)
+		_for method_object _over generator.int!local_methods(okf_method_generator_test).elements()
+		_loop
+			_if method_object.name _is :|argument_fixture()|
+			_then
+				fixture << method_object
+			_endif
+			_self.assert_true(method_object.owner _is okf_method_generator_test.method_table)
+		_endloop
+		_self.assert_not_unset(fixture)
+		_self.assert_true(fixture.private?)
+		_self.assert_equals("first, _optional second, _gather rest",
+			generator.int!method_arguments(fixture))
+	_protection
+		system.unlink(token)
+	_endprotect
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, methods})
+_private _method okf_method_generator_test.temporary_generator(token)
+	_local path << token + ".dir"
+	_if system.file_exists?(path)
+	_then
+		condition.raise(:error, :string, "Temporary OKF test destination exists")
+	_endif
+	_return okf_method_generator.new(path)
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, methods})
+_private _method okf_method_generator_test.argument_fixture(first, _optional second, _gather rest)
+	_return _unset
+_endmethod
+$
+

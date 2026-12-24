@@ -1,2 +1,6 @@
 okf_condition_generator_test
+
+# do not run full this
+# okf_condition_full_test
 okf_datamodel_generator_test
+okf_method_generator_test

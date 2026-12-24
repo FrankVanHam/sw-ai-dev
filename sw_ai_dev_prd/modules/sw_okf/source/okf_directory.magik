@@ -8,32 +8,38 @@ _pragma(classify_level=basic, topic={okf, markdown})
 ## Child directories are created by add_directory(), not attached from
 ## another bundle. Index creation is explicit.
 def_slotted_exemplar(:okf_directory,
-	{{:entries, _unset}, {:names, _unset}, {:index?, _false}})
+	{{:entries, _unset}, {:names, _unset}, {:index?, _false}, {:description, _unset}})
 $
 
 _pragma(classify_level=restricted, topic={okf, markdown})
-_method okf_directory.new()
+_method okf_directory.new(_optional description)
 	## Returns an empty directory for use by a bundle.
-	_return _clone.init()
+	_if description _isnt _unset _andif _not description.is_kind_of?(char16_vector)
+	_then
+		condition.raise(:error, :string, "Expected an OKF directory description string")
+	_endif
+	_return _clone.init(description)
 _endmethod
 $
 
 _pragma(classify_level=restricted, topic={okf, markdown})
-_private _method okf_directory.init()
+_private _method okf_directory.init(description)
 	.entries << rope.new()
 	.names << equality_hash_table.new()
 	.index? << _false
+	.description << _if description _is _unset _then >> _unset _else >> description.copy() _endif
 	_return _self
 _endmethod
 $
 
 _pragma(classify_level=basic, topic={okf, markdown})
-_method okf_directory.add_directory(name)
+_method okf_directory.add_directory(name, _optional description)
 	## Creates, attaches and returns a child okf_directory named NAME.
-	## NAME is a single supported filename component. Invalid or colliding
-	## names raise an error.
+	## NAME is a single supported filename component. DESCRIPTION is an
+	## optional string displayed beside the child in this directory's index.
+	## Invalid or colliding names or non-string descriptions raise an error.
 	_self.check_name(name)
-	_local child << okf_directory.new()
+	_local child << okf_directory.new(description)
 	_self.attach(name, child)
 	_return child
 _endmethod
@@ -103,5 +109,12 @@ _pragma(classify_level=restricted, topic={okf, markdown})
 _method okf_directory.int!index?()
 	## Returns whether an index was requested.
 	_return .index?
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, markdown})
+_method okf_directory.int!description()
+	## Returns the description for the parent index, or _unset.
+	_return .description
 _endmethod
 $

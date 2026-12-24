@@ -1,2 +1,5 @@
 okf_condition_generator
+okf_datamodel_field_collector
 okf_datamodel_generator
+okf_method_collector
+okf_method_generator
