@@ -9,6 +9,8 @@ The bridge transport is TCP bound to `127.0.0.1`, using an ephemeral port:
 * A listener thread in Smallworld Magik repeatedly invokes a blocking bridge
   accept operation and dispatches each request to the registered executor.
 * Java MCP call handlers forward tool requests over the TCP connection.
+* A dedicated Java receiver accepts and authenticates requests independently of
+  Magik execution, placing them in a bounded FIFO queue.
 * The Magik listener resolves the requested tool and executes its tool executor.
 * The Magik listener returns the result over the same connection.
 
@@ -30,6 +32,13 @@ not expose the token through MCP. Execute Magik tool operations serially on the
 listener thread; do not call Magik directly from Java MCP handler threads.
 Direct Magik-Java callbacks can be considered only after a thread-safety proof
 shows that they are reliable; they are not established by the current scaffold.
+
+The application queue holds at most **32 waiting requests**, excluding the one
+currently dispatched to Magik. FIFO order follows completed request validation.
+A full queue rejects the new call immediately with `success: false` and text
+`Server busy: Magik request queue is full (32 waiting requests)`; the MCP result
+has `isError: true`. This queue, rather than only the operating system's TCP
+backlog, buffers bursts while Magik executes a tool.
 
 # Tool and executor model
 
@@ -77,10 +86,24 @@ Wrap the `mcp_server` Java exemplar with a pure-Magik server object such as `mag
   listener. The listener must also stop if startup fails, and must not be left
   running after the server is stopped.
 
-Java-side timeout enforcement will be used. The timeout is not assumed to terminate Magik execution. When a call expires, Java returns a timeout result to the MCP caller and records the request as timed out. The operation may continue in the Magik listener, but it must remain distinguishable from a successfully completed request.
+Java enforces one total timeout per tool call, covering bridge connection,
+request/response I/O, queue waiting, and execution. The budget is not reset when
+Magik dequeues the request. Expired queued requests are removed, freeing their
+slots, and are checked again before dispatch; they must never execute merely
+because Magik later becomes available. Active expiration state must not depend
+on the bounded history of recent timeout IDs.
+
+When a call expires, Java returns a timeout result to the MCP caller and records
+the request as timed out. An already dispatched operation may continue in the
+Magik listener, but it must remain distinguishable from a successfully completed request.
 Late responses to timed-out requests must not be reported as successful results.
 The timeout does not imply cancellation of an operation already executing in
 Magik. Keep a bounded record of recent timed-out request IDs.
+Do not dispatch the next request until the preceding execution responds, even
+when its caller has timed out. Stopping closes pending connections, wakes blocked
+consumers, and stops the Java receiver and deadline worker. Restart isolates the
+new queue and token from the old bridge generation; it does not cancel Magik code
+that was already dispatched.
 
 # Tools to create
 

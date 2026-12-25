@@ -69,11 +69,13 @@ public final class LocalMcpServer {
     }
 
     /**
-     * Waits for an authenticated bridge request from an MCP tool call.
+     * Waits for the next non-expired authenticated request in the bridge queue.
+     * Requests are dispatched serially and each must receive a response,
+     * including after a caller timeout.
      *
      * @return the request JSON, including its correlation ID and capability
      *     token, or {@code null} if the bridge has stopped
-     * @throws IOException if accepting a connection fails while the bridge is running
+     * @throws IOException if the bridge receiver fails or waiting is interrupted
      */
     public String acceptBridgeRequest() throws IOException {
         return bridge.acceptRequest();
@@ -104,8 +106,9 @@ public final class LocalMcpServer {
      * @param description non-null description presented to MCP clients
      * @param inputSchemaJson non-null JSON schema for tool arguments; parsed
      *     when the running server adds the tool or when the server starts
-     * @param timeoutSeconds bridge connection and read timeout in seconds,
-     *     between 1 and 86400 inclusive; a timeout does not cancel Magik execution
+     * @param timeoutSeconds total bridge timeout in seconds, including queueing
+     *     and execution, between 1 and 86400 inclusive; a timeout does not cancel
+     *     execution already dispatched to Magik
      * @throws NullPointerException if a string argument is {@code null}
      * @throws IllegalArgumentException if an ID or name is blank or duplicated,
      *     or the timeout is outside the valid range
@@ -136,7 +139,8 @@ public final class LocalMcpServer {
      * @param name unchanged MCP name of the existing tool
      * @param description non-null description presented to MCP clients
      * @param inputSchemaJson non-null JSON schema for tool arguments
-     * @param timeoutSeconds connection and read timeout from 1 to 86400 seconds
+     * @param timeoutSeconds total bridge timeout, including queueing and execution,
+     *     from 1 to 86400 seconds
      * @throws NullPointerException if a string argument is {@code null}
      * @throws IllegalArgumentException if the ID is unknown, the name changes,
      *     or a registration field is invalid
@@ -270,7 +274,10 @@ public final class LocalMcpServer {
                         + "the live session; they do not edit source files. Module loading can execute code "
                         + "and change session state. Tool failures return condition reports and tracebacks; "
                         + "test execution returns XML. Inspect the XML for test failures even when the tool "
-                        + "call succeeds. A tool timeout does not cancel an operation already executing in Magik.")
+                        + "call succeeds. Tools execute serially, with room for 32 waiting requests; "
+                        + "a full queue returns a server-busy tool error. Each tool's timeout includes "
+                        + "queue waiting and execution. Expired queued requests are not dispatched. "
+                        + "A tool timeout does not cancel an operation already executing in Magik.")
                 .capabilities(ServerCapabilities.builder().tools(false).build())
                 .build();
 

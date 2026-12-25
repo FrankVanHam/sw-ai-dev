@@ -37,6 +37,32 @@ as a failure rather than reporting success. Errors handled entirely inside
 another operation are not automatically captured by the dispatcher. Ordinary
 console output is not forwarded.
 
+## Concurrent calls and timeouts
+
+A dedicated Java receiver accepts and authenticates bridge requests while Magik
+is busy. Valid requests enter a FIFO queue of **32 waiting requests**, excluding
+the single dispatched request. Magik still executes tools serially; increasing
+client concurrency does not make Magik operations run in parallel. FIFO order
+is the order in which the receiver validates requests, not their HTTP arrival
+order.
+
+When the queue is full, the new call returns an MCP tool result with
+`isError: true` and text
+`Server busy: Magik request queue is full (32 waiting requests)`.
+
+The registered tool timeout is one total budget covering bridge connection,
+request/response I/O, queue waiting and execution. Expired queued requests are
+removed and never dispatched, freeing their queue slots. A request already
+dispatched to Magik is **not cancelled**: its caller receives a timeout error,
+its eventual response is discarded, and the next request waits until that
+execution finishes. A timeout alone therefore does not make it safe to retry
+a state-changing tool.
+
+Stopping closes queued and active bridge connections, wakes waiting consumers,
+and stops the Java receiver and deadline worker. Restart creates an isolated
+queue and a fresh token. Stop also does not cancel Magik code already dispatched;
+let that code finish before restarting if it could conflict with new operations.
+
 ## Build and load
 
 Use Java 17 and Maven. The build requires the local Smallworld 5.3.6.1-80
@@ -192,9 +218,12 @@ authorization design.
 
 ## Validation
 
-`mvn clean verify` builds both bundles and runs the Java bridge protocol tests
+`mvn clean verify` builds both bundles and runs the Java bridge protocol and queue tests
 and the Apache Felix bundle integration test, including tool discovery, dynamic
-registration/removal, validated replacement, a bridged tool call, and shutdown. These tests do not run
+registration/removal, validated replacement, a bridged tool call, and shutdown.
+Queue tests cover the 32-waiter limit, explicit overload errors, queued expiry,
+the shared timeout budget, serial dispatch after a running timeout, and restart
+isolation. These tests do not run
 the Smallworld activator or execute Magik.
 
 After replacing the bundles, restart Smallworld and check

@@ -42,7 +42,9 @@ public class McpServerExemplar {
 
     @MagikMethod("accept_bridge_request()")
     @MagikPragma(classifyLevel = ClassifyLevel.RESTRICTED, topics = {"mcp"})
-    @MagikDocumentation(documentation = "Waits for a request from the authenticated bridge client.")
+    @MagikDocumentation(documentation = "Waits for the next non-expired queued bridge request. "
+            + "Requests execute serially; respond after execution even when the caller has timed out. "
+            + "Returns request JSON, or unset when the bridge stops.")
     public final Object acceptBridgeRequest() throws IOException {
         String request = server.acceptBridgeRequest();
         return request == null ? null : MagikInteropUtils.toMagikString(request);
