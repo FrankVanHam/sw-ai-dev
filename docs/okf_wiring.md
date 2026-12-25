@@ -13,7 +13,7 @@ your-repo/
     │   ├── index.md              <-- Entry-point catalog for progressive disclosure
     │   ├── log.md                <-- Optional changelog
     │   └── *.md                  <-- Your concept .md files (or flat at .okf/)
-│   └── architecture/             <-- Bundle for the architecture
+│   └── sourcecode/               <-- Bundle for the sourcecode classes and methods
     │   ├── index.md              <-- Entry-point catalog for progressive disclosure
     │   ├── log.md                <-- Optional changelog
     │   └── *.md                  <-- Your concept .md files (or flat at .okf/)
@@ -21,14 +21,13 @@ your-repo/
 ```
 
 ## Instructions to add to .github/copilot-instructions.md
-Create .github/copilot-instructions.md in your repo root and paste this template (adjusting .okf/ to match your folder path):
+Create .github/copilot-instructions.md in your repo root and paste this template:
 ```
 # Project Knowledge Base (OKF Bundle)
 
 This repository uses two Open Knowledge Format (OKF) bundles under `.okf/` that serves as the authoritative source of domain rules, schemas, and architecture decisions.:
-- `.okf/datamodel/` — Authoritative database schemas, entities, relationships, and field constraints.
-- `.okf/architecture/` — Authoritative system design, service boundaries, API contracts, and ADRs.
-
+- `.okf/datamodel/`  — Authoritative database schemas, entities, relationships, and field constraints.
+- `.okf/sourcecode/` — Authoritative classes and methods with their descriptions
 
 ## How to use the OKF bundle
 1. **Start with the index:** Before answering datamodel questions, domain questions, designing features, or modifying core logic, read `index.md` to discover relevant concepts.

@@ -1,6 +1,6 @@
 # Project Knowledge Base (OKF Bundle)
 
-This repository uses one Open Knowledge Format (OKF) bundle under `.okf/` that serves as the authoritative source of domain rules, schemas, and architecture decisions.:
+This repository uses one Open Knowledge Format (OKF) bundle under `.okf/` that serves as the authoritative source of sourcecode, domain rules, schemas, and architecture decisions.:
 - `.okf/magik-sources/` — Authoritative software products, modules, exemplars and methods.
 
 

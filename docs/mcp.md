@@ -7,9 +7,7 @@ request and executes its registered pure-Magik tool executor.
 
 The Magik registry supports runtime tool additions and removals. These changes
 are visible through `tools/list`; the server does not send MCP
-`tools/list_changed` notifications. Bridge framing, payload limits, lifecycle,
-timeouts, and the three built-in tool contracts are specified in
-[mcp-server-next-steps.md](mcp-server-next-steps.md).
+`tools/list_changed` notifications. 
 
 ## Agent discovery
 
