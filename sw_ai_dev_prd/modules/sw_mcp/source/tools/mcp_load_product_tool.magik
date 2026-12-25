@@ -14,15 +14,23 @@ _method mcp_load_product_tool.definition()
 		hash_table.new_with(
 			:type, "object",
 			:properties, hash_table.new_with(
-				:product_name, hash_table.new_with(:type, "string"),
+				:product_name, hash_table.new_with(
+					:type, "string",
+					:description, "Smallworld product name resolvable by the installation, not a source file path"),
 				:module_names, hash_table.new_with(
 					:type, "array",
+					:description, "Optional module names to load or reload; omit to only register or reinitialise the product",
 					:items, hash_table.new_with(:type, "string"))),
 			:required, {"product_name"}))
 	_return magik_mcp_tool.new(
 		"load_product_or_modules",
 		"magik_load_product_or_modules",
-		"Loads or reloads a product and the requested modules.",
+		"Use after editing product/module definitions or Magik source to load changes into the live Smallworld session. " +
+		"Registers product_name if needed, otherwise reinitialises its module definitions. " +
+		"For each optional module_names entry, loads a missing module or reloads a loaded module and its direct prerequisites. " +
+		"Omitting module_names only registers or reinitialises the product. " +
+		"Executes module code and changes session state; does not edit source files. " +
+		"Returns confirmation text, or a condition report and traceback on failure.",
 		schema,
 		120,
 		_self)

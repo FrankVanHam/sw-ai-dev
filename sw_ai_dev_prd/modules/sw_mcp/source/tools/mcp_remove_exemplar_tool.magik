@@ -16,12 +16,15 @@ _method mcp_remove_exemplar_tool.definition()
 			:properties, hash_table.new_with(
 				:qualified_name, hash_table.new_with(
 					:type, "string",
-					:description, "Qualified exemplar name in package:exemplar format")),
+					:description, "Existing package and exemplar in package:exemplar format, for example user:example")),
 			:required, {"qualified_name"}))
 	_return magik_mcp_tool.new(
 		"remove_exemplar",
 		"magik_remove_exemplar",
-		"Removes a Magik exemplar before reloading a changed source file.",
+		"Use before reloading a structurally changed Magik exemplar in the live Smallworld session. " +
+		"qualified_name identifies the existing package and exemplar as package:exemplar. " +
+		"Removes the exemplar without editing or reloading source files; this tool does not undo removal. " +
+		"Returns confirmation text, or a condition report and traceback on failure.",
 		schema,
 		30,
 		_self)

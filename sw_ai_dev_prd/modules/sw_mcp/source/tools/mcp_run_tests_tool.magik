@@ -14,13 +14,22 @@ _method mcp_run_tests_tool.definition()
 		hash_table.new_with(
 			:type, "object",
 			:properties, hash_table.new_with(
-				:product_name, hash_table.new_with(:type, "string"),
-				:module_name, hash_table.new_with(:type, "string")),
+				:product_name, hash_table.new_with(
+					:type, "string",
+					:description, "Smallworld product containing the test module, resolvable by the installation"),
+				:module_name, hash_table.new_with(
+					:type, "string",
+					:description, "MUnit test module to load or reload and execute, not a test exemplar or method name")),
 			:required, {"product_name", "module_name"}))
 	_return magik_mcp_tool.new(
 		"run_unit_tests",
 		"magik_run_unit_tests",
-		"Runs a test module and returns its structured XML report.",
+		"Use to run the MUnit tests of module_name in product_name inside the live Smallworld session. " +
+		"Registers or reinitialises the product, then loads the test module or reloads it and its direct prerequisites. " +
+		"Runs tests in the foreground and returns the raw XML report as one text content item. " +
+		"Inspect the XML for failures and errors: a successful tool call does not mean all tests passed. " +
+		"Module loading and test execution can change session state. A timeout does not cancel running tests. " +
+		"Tool execution errors return a condition report and traceback.",
 		schema,
 		1800,
 		_self)

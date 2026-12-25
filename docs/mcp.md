@@ -11,6 +11,18 @@ are visible through `tools/list`; the server does not send MCP
 timeouts, and the three built-in tool contracts are specified in
 [mcp-server-next-steps.md](mcp-server-next-steps.md).
 
+## Agent discovery
+
+The MCP initialization response includes server instructions describing its
+scope: development operations inside a running Smallworld Magik session, not
+source-file editing. The instructions also explain live-session side effects,
+XML test reports, error tracebacks, and non-cancelling timeouts.
+
+`tools/list` supplies each tool's usage description and input schema. Built-in
+descriptions explain when to use the tool, its output, and its effects on the
+running session. A completed test-tool call can still report failing tests in
+its XML; agents must inspect that report.
+
 ## Tool failures
 
 Errors reaching the shared Magik dispatcher are returned as MCP tool results

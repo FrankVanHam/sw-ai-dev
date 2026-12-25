@@ -85,6 +85,20 @@ public class BundleIT {
                                 "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\",\"params\":{}}"))
                         .build();
                 HttpClient client = HttpClient.newHttpClient();
+                HttpRequest initializeRequest = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/mcp"))
+                        .timeout(Duration.ofSeconds(5))
+                        .header("Content-Type", "application/json")
+                        .header("Accept", "application/json, text/event-stream")
+                        .POST(HttpRequest.BodyPublishers.ofString(
+                                "{\"jsonrpc\":\"2.0\",\"id\":6,\"method\":\"initialize\",\"params\":"
+                                        + "{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{},"
+                                        + "\"clientInfo\":{\"name\":\"bundle-test\",\"version\":\"1.0\"}}}"))
+                        .build();
+                var initializeResponse = client.send(initializeRequest, HttpResponse.BodyHandlers.ofString());
+                assertEquals(initializeResponse.body(), 200, initializeResponse.statusCode());
+                assertTrue(initializeResponse.body(), initializeResponse.body().contains("\"instructions\":"));
+                assertTrue(initializeResponse.body(), initializeResponse.body().contains("GE Smallworld Magik session"));
+                assertTrue(initializeResponse.body(), initializeResponse.body().contains("they do not edit source files"));
                 var listResponse = client.send(listRequest, HttpResponse.BodyHandlers.ofString());
                 assertEquals(listResponse.body(), 200, listResponse.statusCode());
                 assertTrue(listResponse.body(), listResponse.body().contains("\"bridge_tool\""));

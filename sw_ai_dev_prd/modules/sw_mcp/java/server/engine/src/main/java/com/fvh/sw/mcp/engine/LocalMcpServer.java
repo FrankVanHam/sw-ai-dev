@@ -264,6 +264,13 @@ public final class LocalMcpServer {
                 .jsonMapper(mapper)
                 .jsonSchemaValidator(new DefaultJsonSchemaValidator(mapper.getJsonMapper()))
                 .serverInfo("sw-mcp-server", "1.0.0")
+                .instructions("Provides development operations inside a running GE Smallworld Magik session. "
+                        + "Use these tools to load or reload registered products and modules, remove exemplars "
+                        + "before structural redefinition, and execute MUnit tests. These operations affect "
+                        + "the live session; they do not edit source files. Module loading can execute code "
+                        + "and change session state. Tool failures return condition reports and tracebacks; "
+                        + "test execution returns XML. Inspect the XML for test failures even when the tool "
+                        + "call succeeds. A tool timeout does not cancel an operation already executing in Magik.")
                 .capabilities(ServerCapabilities.builder().tools(false).build())
                 .build();
 
