@@ -33,6 +33,43 @@ image, not all source code or every possible application configuration.
    arbitrary methods merely to inspect them, especially in a shared or
    production image.
 
+## Package lookup and scoped operations
+
+- Package names in `!current_package!.all_packages` are symbols. Convert an
+  input package-name string with `as_symbol()` and check
+  `!current_package!.all_packages.includes_key?(package_name)` before looking
+  it up with `package(package_name)`. Raise an explicit error for an unknown
+  package.
+- A qualified input such as `"user:example"` must be split into its package
+  and exemplar names when calling a package-sensitive procedure.
+  `remove_exemplar()` accepts an unqualified exemplar symbol and operates in
+  the current package; do not concatenate the package and exemplar into a
+  `"package!exemplar"` symbol.
+- For an intentional package-sensitive operation, bind `!current_package!`
+  dynamically inside `_block ... _endblock`. Keep only the operation requiring
+  that package inside the block. The binding is unwound when the block exits,
+  including on an error; do not permanently assign the session's current
+  package.
+
+For example, after validating and splitting the qualified input:
+
+```magik
+_local package_name << parts[1].as_symbol()
+_if _not !current_package!.all_packages.includes_key?(package_name)
+_then
+    condition.raise(:error, :string, write_string("Unknown package: ", parts[1]))
+_endif
+
+_local exemplar_name << parts[2].as_symbol()
+_block
+    _dynamic !current_package! << package(package_name)
+    remove_exemplar(exemplar_name)
+_endblock
+```
+
+This example mutates the selected package; use it only for requested removal,
+not for read-only discovery.
+
 ## Discover exemplars and mixins
 
 - Start with a known package, for example `sw:package(:sw)`, and traverse

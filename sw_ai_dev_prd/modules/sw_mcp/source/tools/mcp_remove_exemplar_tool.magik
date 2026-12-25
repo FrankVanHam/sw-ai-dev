@@ -1,0 +1,72 @@
+#% text_encoding = iso8859_1
+_package user
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+## Removes an exemplar requested through MCP.
+def_slotted_exemplar(:mcp_remove_exemplar_tool, {})
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+_method mcp_remove_exemplar_tool.definition()
+	## Returns the tool metadata with _self as its executor.
+	_local schema << json_encoder.new().generate_string(
+		hash_table.new_with(
+			:type, "object",
+			:properties, hash_table.new_with(
+				:qualified_name, hash_table.new_with(
+					:type, "string",
+					:description, "Existing package and exemplar in package:exemplar format, for example user:example")),
+			:required, {"qualified_name"}))
+	_return magik_mcp_tool.new(
+		"remove_exemplar",
+		"magik_remove_exemplar",
+		"Use before reloading a structurally changed Magik exemplar in the live Smallworld session. " +
+		"qualified_name identifies the existing package and exemplar as package:exemplar. " +
+		"Removes the exemplar without editing or reloading source files; this tool does not undo removal. " +
+		"Returns confirmation text, or a condition report and traceback on failure.",
+		schema,
+		30,
+		_self)
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+_method mcp_remove_exemplar_tool.execute(arguments)
+	## Removes ARGUMENTS[:qualified_name] and returns a confirmation string.
+	## Rejects unknown packages and confines the package switch to the removal block.
+	_local qualified_name << arguments[:qualified_name]
+	_if qualified_name _is _unset
+	_then
+		condition.raise(:error, :string, "qualified_name is required")
+	_endif
+
+	_local parts << qualified_name.split_by(":")
+	_if parts.size <> 2 _orif parts[1].empty? _orif parts[2].empty?
+	_then
+		condition.raise(
+			:error,
+			:string,
+			"qualified_name must use package:exemplar format")
+	_endif
+
+	_local package_name << parts[1].as_symbol()
+	_if _not package.all_packages.includes_key?(package_name)
+	_then
+		condition.raise(
+			:error,
+			:string,
+			write_string("Unknown package: ", parts[1]))
+	_endif
+
+	_local exemplar_name << parts[2].as_symbol()
+	_block
+		_dynamic !current_package! << package(package_name)
+		remove_exemplar(exemplar_name)
+	_endblock
+	_return write_string("Removed exemplar ", qualified_name)
+_endmethod
+$
+
+mcp_tool_registry.register(mcp_remove_exemplar_tool.definition(), _true)
+$

@@ -1,0 +1,156 @@
+#% text_encoding = iso8859_1
+_package user
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+## Stores tool definitions and synchronizes them with the active MCP server.
+def_slotted_exemplar(:magik_mcp_tool_registry,
+	{
+		{:tools_by_id, _unset},
+		{:active_server, _unset}
+	})
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+_method magik_mcp_tool_registry.new()
+	>> _clone.init()
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+_private _method magik_mcp_tool_registry.init()
+	.tools_by_id << equality_hash_table.new()
+	.active_server << _unset
+	>> _self
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+_method magik_mcp_tool_registry.register(tool, _optional replace_existing?)
+	## Registers TOOL; explicit REPLACE_EXISTING? permits replacing the same ID and name.
+	_lock .tools_by_id
+		_if _not tool.is_kind_of?(magik_mcp_tool)
+		_then
+			condition.raise(:error, :string, "Expected a magik_mcp_tool")
+		_endif
+
+		_if tool.executor _is _unset _orif _not tool.executor.responds_to?(:|execute()|)
+		_then
+			condition.raise(:error, :string, "Tool executor must implement execute(arguments)")
+		_endif
+
+		_local previous << .tools_by_id[tool.id]
+		_if previous _isnt _unset
+		_then
+			_if replace_existing? _isnt _true
+			_then
+				condition.raise(:error, :string, write_string("Duplicate tool ID: ", tool.id))
+			_endif
+			_if previous.name ~= tool.name
+			_then
+				condition.raise(:error, :string, "Replacing a tool must preserve its MCP name")
+			_endif
+		_endif
+
+		_for existing _over .tools_by_id.elements()
+		_loop
+			_if existing.id ~= tool.id _andif existing.name = tool.name
+			_then
+				condition.raise(:error, :string, write_string("Duplicate tool name: ", tool.name))
+			_endif
+		_endloop
+
+		_if .active_server _isnt _unset
+		_then
+			_if previous _is _unset
+			_then
+				.active_server.register_tool_with_java(tool)
+			_else
+				.active_server.replace_tool_with_java(tool)
+			_endif
+		_endif
+
+		.tools_by_id[tool.id] << tool
+	_endlock
+	>> tool
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+_method magik_mcp_tool_registry.remove(id)
+	_lock .tools_by_id
+		tool << .tools_by_id[id]
+		_if tool _is _unset
+		_then
+			condition.raise(:error, :string, write_string("Unknown tool ID: ", id))
+		_endif
+
+		_if .active_server _isnt _unset
+		_then
+			.active_server.remove_tool_from_java(tool)
+		_endif
+
+		.tools_by_id.remove_key(id)
+	_endlock
+	>> tool
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+_method magik_mcp_tool_registry.tool(id)
+	_lock .tools_by_id
+		tool << .tools_by_id[id]
+	_endlock
+	>> tool
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+_method magik_mcp_tool_registry.tools()
+	_local result << rope.new()
+	_lock .tools_by_id
+		_for tool _over .tools_by_id.elements()
+		_loop
+			result.add_last(tool)
+		_endloop
+	_endlock
+	>> result
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+_method magik_mcp_tool_registry.attach(server)
+	_lock .tools_by_id
+		_if .active_server _isnt _unset
+		_then
+			condition.raise(:error, :string, "A Magik MCP server is already active")
+		_endif
+		_for tool _over .tools_by_id.elements()
+		_loop
+			server.register_tool_with_java(tool)
+		_endloop
+		.active_server << server
+	_endlock
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+_method magik_mcp_tool_registry.detach(server)
+	_lock .tools_by_id
+		_if .active_server _is server
+		_then
+			.active_server << _unset
+		_endif
+	_endlock
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+_global mcp_tool_registry << _unset 
+$
+
+_if user:mcp_tool_registry _is _unset
+_then
+	user:mcp_tool_registry << magik_mcp_tool_registry.new()
+_endif
+$
