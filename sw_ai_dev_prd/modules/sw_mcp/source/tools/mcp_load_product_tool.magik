@@ -63,8 +63,13 @@ _method mcp_load_product_tool.execute(arguments)
 			_self.load_or_reload_module(module_name.as_symbol())
 		_endloop
 	_endif
-
-	_return write_string("Loaded product ", product_symbol)
+	_if module_names _is _unset
+	_then
+		_return write_string("Loaded product ", product_symbol)
+	_else 
+		_local module_string << module_names.join_as_strings(", ")
+		_return write_string("Loaded modules for product ", product_symbol, ": ", module_string)
+	_endif
 _endmethod
 $
 
