@@ -5,9 +5,19 @@ the Smallworld JVM. Synchronous Java tool handlers forward requests over an
 authenticated, loopback-only TCP bridge. A Magik listener thread accepts each
 request and executes its registered pure-Magik tool executor.
 
+## Tools
+The MCP server exposes three tools that let developers work on Smallworld
+Magik directly in a running session: `magik_remove_exemplar` removes a
+package-qualified exemplar before it is reloaded,
+`magik_load_product_or_modules` registers or reinitialises products and loads
+or reloads the requested modules, and `magik_run_unit_tests` loads and executes
+an MUnit test module and returns its XML report. Together, these tools let
+MCP-capable development agents update structural definitions, activate source
+changes, and verify behavior without leaving the live Smallworld environment.
+
 The Magik registry supports runtime tool additions and removals. These changes
 are visible through `tools/list`; the server does not send MCP
-`tools/list_changed` notifications. 
+`tools/list_changed` notifications.
 
 ## Agent discovery
 

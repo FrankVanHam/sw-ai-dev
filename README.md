@@ -4,13 +4,23 @@ Though general applicable, this repo is developed with and tested in Github Copl
 
 
 # Skills
-To inform your agent about skills required for Smallworld magik development, add the .github\skills to the appropriate folder in your repo so the agent can pickup the skills.
+To inform your agent about skills required for Smallworld magik development, add the .github\skills to the appropriate folder in your repo so the agent can pickup the skills. This will make your agent wise in the way of Smallworld magik:
+* magik development
+* magik conditions
+* magk-java interoperability
+* magik reflection
+* etc!!!
 
 # Markdown
 The Smallworld module sw_markdown provides tools to read and write markdown files. [Markdown](docs/markdown.md)
 
 # MCP
-The `sw_mcp` module provides a local MCP server scaffold started from Magik.
+The `sw_mcp` module provides a local MCP server started from Magik.
+It provides some powerfull tools for the Smallworld developer that works with an AI agent:
+* run unit tests to validate test cases
+* load modules to validate correct syntax
+* remove exemplars to make sure new definitions of exemplars are reloaded.
+
 [MCP setup and limitations](docs/mcp.md)
 
 # OKF
