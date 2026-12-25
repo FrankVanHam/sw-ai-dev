@@ -42,11 +42,28 @@ A tool definition is created in Magik and contains:
 * A unique tool ID.
 
 After creation, the tool definition is registered in a Magik registry together with a pure-Magik tool executor. The executor is responsible for executing the requested operation and returning the Magik result.
+Each tool has its own source file and exemplar under `source/tools/`, owning
+its metadata in `definition()` and its behavior in `execute(arguments)`.
+The definition stores the executor object, not a selector on a central
+operations exemplar. The file's final chunk registers the definition during
+module loading, after the registry has loaded. New tools require only their
+file and a load-list entry; no central dispatcher changes are needed.
 String results are returned as MCP text unchanged; other JSON-compatible Magik
 results are JSON-encoded as MCP text. A tool executor error is returned as an
-explicit MCP tool error.
+explicit MCP tool error. The common dispatcher captures the traceback through
+a local error handler before unwinding and appends it to the condition report
+in the response text. Stack argument values are omitted. The handler passes
+the condition onward to the local recovery clause, which returns
+`success: false`; Java maps this to `isError: true` with one MCP text content item.
+The product/module loading tool also raises an error when Module Manager
+returns false instead of successfully loading a module.
 
 The registry will support runtime add and remove operations. Duplicate tool IDs or names must be rejected. Registry changes do not send MCP `tools/list_changed` notifications; clients will rediscover tools through `tools/list`.
+Registration is strict by default. Tool files explicitly use
+`register(definition, _true)` to allow registration or replacement on reload,
+preserving the existing ID and MCP name. Rejected replacements leave the
+old registration intact. The running Java server validates the replacement
+before the Magik registry commits it.
 
 Wrap the `mcp_server` Java exemplar with a pure-Magik server object such as `magik_mcp_server`.
 
@@ -74,6 +91,9 @@ Create the following tools together with the generic dynamic registration bridge
   * Removes a Magik exemplar before reloading a changed source file.
   * Input is the package and exemplar name as one qualified string in `package:exemplar` format, for example `user:example_exemplar`.
   * Executes `remove_exemplar(<exemplar name>)`.
+  * Rejects unknown packages. During removal, binds `!current_package!`
+    dynamically to the requested package within a `_block`, passing only the
+    unqualified exemplar symbol and leaving the caller's package unchanged.
   * Timeout: 30 seconds.
 
 * **Load product or modules**

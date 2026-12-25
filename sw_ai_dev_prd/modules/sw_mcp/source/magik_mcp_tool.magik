@@ -41,7 +41,7 @@ $
 
 _pragma(classify_level=restricted, topic={mcp})
 _method magik_mcp_tool.new(id, name, description, input_schema_json, timeout_seconds, executor)
-	## Creates a tool definition and its Magik executor reference.
+	## Creates a tool definition with an EXECUTOR object implementing execute(arguments).
 	>> _clone.init(id, name, description, input_schema_json, timeout_seconds, executor)
 _endmethod
 $

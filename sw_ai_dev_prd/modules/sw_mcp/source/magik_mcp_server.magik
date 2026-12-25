@@ -70,8 +70,8 @@ _endmethod
 $
 
 _pragma(classify_level=restricted, topic={mcp})
-_method magik_mcp_server.register_tool(tool)
-	.registry.register(tool)
+_method magik_mcp_server.register_tool(tool, _optional replace_existing?)
+	.registry.register(tool, replace_existing?)
 	>> tool
 _endmethod
 $
@@ -112,6 +112,17 @@ _endmethod
 $
 
 _pragma(classify_level=restricted, topic={mcp})
+_method magik_mcp_server.replace_tool_with_java(tool)
+	.java_server.replace_tool(
+		tool.id,
+		tool.name,
+		tool.description,
+		tool.input_schema_json,
+		tool.timeout_seconds)
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={mcp})
 _private _method magik_mcp_server.start_listener_thread()
 	_local server << _self
 	.listener_thread <<
@@ -131,11 +142,30 @@ $
 
 _pragma(classify_level=restricted, topic={mcp})
 _private _method magik_mcp_server.dispatch_bridge_request(request_json)
-	request << json_decoder.new().parse_string(request_json)
-	request_id << request[:id]
-	tool << .registry.tool(request[:tool_id])
-	success? << _true
+	_local request << json_decoder.new().parse_string(request_json)
+	_local response << _self.execute_tool_request(request)
+	_local response_json << json_encoder.new().generate_string(response)
+	.java_server.respond_bridge_request(request[:id], response_json)
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+_method magik_mcp_server.execute_tool_request(request)
+	## Executes a decoded REQUEST and returns an object with :id, :success and :text.
+	## Errors include the condition report and a traceback captured before unwinding.
+	_local success? << _true
+	_local text, traceback_text
 	_try _with failure
+		_handling error _with
+		_proc(raised_condition)
+			_import traceback_text
+			_local output << internal_text_output_stream.new()
+			_thisthread.traceback(output, _false)
+			traceback_text << output.string
+			raised_condition.continue_handling()
+		_endproc
+
+		_local tool << .registry.tool(request[:tool_id])
 		_if tool _is _unset
 		_then
 			condition.raise(
@@ -143,25 +173,26 @@ _private _method magik_mcp_server.dispatch_bridge_request(request_json)
 				:string,
 				write_string("Unknown tool ID: ", request[:tool_id]))
 		_endif
-		result << mcp_tool_operations.execute(tool.executor, request[:arguments])
-		text <<
-			_if result.is_class_of?("")
-			_then
-				result
-			_else
-				json_encoder.new().generate_string(result)
-			_endif
+		_local result << tool.executor.execute(request[:arguments])
+		_if result.is_class_of?("")
+		_then
+			text << result
+		_else
+			text << json_encoder.new().generate_string(result)
+		_endif
 	_when error
 		success? << _false
-		text << failure.report_contents_string
+		text << write_string(
+			failure.report_contents_string,
+			%newline,
+			"Traceback:",
+			%newline,
+			traceback_text)
 	_endtry
 
-	response_json <<
-		json_encoder.new().generate_string(
-			hash_table.new_with(
-				:id, request_id,
-				:success, success?,
-				:text, text))
-	.java_server.respond_bridge_request(request_id, response_json)
+	_return hash_table.new_with(
+		:id, request[:id],
+		:success, success?,
+		:text, text)
 _endmethod
 $

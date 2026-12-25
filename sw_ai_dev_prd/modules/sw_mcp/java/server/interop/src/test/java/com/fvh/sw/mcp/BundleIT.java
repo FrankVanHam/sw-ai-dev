@@ -3,6 +3,9 @@ package com.fvh.sw.mcp;
 import static org.junit.Assert.*;
 
 import com.gesmallworld.magik.interop.MagikInteropUtils;
+import com.gesmallworld.magik.commons.interop.annotations.MagikMethod;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Modifier;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -85,6 +88,36 @@ public class BundleIT {
                 var listResponse = client.send(listRequest, HttpResponse.BodyHandlers.ofString());
                 assertEquals(listResponse.body(), 200, listResponse.statusCode());
                 assertTrue(listResponse.body(), listResponse.body().contains("\"bridge_tool\""));
+
+                var replaceMethod = type.getDeclaredMethod(
+                        "replaceTool", Object.class, Object.class, Object.class, Object.class, Object.class);
+                assertEquals("replace_tool()", replaceMethod.getAnnotation(MagikMethod.class).value());
+                assertTrue(Modifier.isPublic(replaceMethod.getModifiers()));
+                assertTrue(Modifier.isFinal(replaceMethod.getModifiers()));
+                assertThrows(InvocationTargetException.class, () -> replaceMethod.invoke(
+                        server,
+                        MagikInteropUtils.toMagikString("bundle_test_tool"),
+                        MagikInteropUtils.toMagikString("bridge_tool"),
+                        MagikInteropUtils.toMagikString("Invalid replacement"),
+                        MagikInteropUtils.toMagikString("{"),
+                        MagikInteropUtils.toMagikInteger(5)));
+                var unchangedResponse = client.send(listRequest, HttpResponse.BodyHandlers.ofString());
+                assertTrue(unchangedResponse.body(),
+                        unchangedResponse.body().contains("Tool used by the bundle integration test"));
+                assertFalse(unchangedResponse.body(), unchangedResponse.body().contains("Invalid replacement"));
+
+                replaceMethod.invoke(
+                        server,
+                        MagikInteropUtils.toMagikString("bundle_test_tool"),
+                        MagikInteropUtils.toMagikString("bridge_tool"),
+                        MagikInteropUtils.toMagikString("Replacement bridge tool"),
+                        MagikInteropUtils.toMagikString(
+                                "{\"type\":\"object\",\"properties\":{\"value\":{\"type\":\"string\"}}}"),
+                        MagikInteropUtils.toMagikInteger(6));
+                var replacedResponse = client.send(listRequest, HttpResponse.BodyHandlers.ofString());
+                assertTrue(replacedResponse.body(), replacedResponse.body().contains("Replacement bridge tool"));
+                assertFalse(replacedResponse.body(),
+                        replacedResponse.body().contains("Tool used by the bundle integration test"));
 
                 type.getMethod(
                                 "registerTool",

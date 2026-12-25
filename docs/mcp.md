@@ -11,6 +11,20 @@ are visible through `tools/list`; the server does not send MCP
 timeouts, and the three built-in tool contracts are specified in
 [mcp-server-next-steps.md](mcp-server-next-steps.md).
 
+## Tool failures
+
+Errors reaching the shared Magik dispatcher are returned as MCP tool results
+with `isError: true` and one text content item containing the condition report
+and a `Traceback:` section. A local condition handler captures the stack before
+unwinding, so it includes the original tool failure frames. Stack argument
+values are omitted; condition reports can still contain operation-specific
+data. Successful results retain their existing text or JSON encoding.
+
+The product/module loading tool also treats a false return from Module Manager
+as a failure rather than reporting success. Errors handled entirely inside
+another operation are not automatically captured by the dispatcher. Ordinary
+console output is not forwarded.
+
 ## Build and load
 
 Use Java 17 and Maven. The build requires the local Smallworld 5.3.6.1-80
@@ -41,7 +55,12 @@ those copies to product `libs`: Smallworld tries to start standalone SLF4J,
 which requires the `osgi.serviceloader.processor` extender. Smallworld supplies
 `commons` and `interop` at runtime, so both use Maven's `provided` scope.
 
-Register the product using the installation's normal setup and load the module:
+Register the MUnit product using the installation's normal setup before loading
+`sw_mcp`. The module declares dependencies on `munit_base` for
+`module_test_suite` and `munit_xml_base` for `xml_test_runner`; Module Manager
+loads them before the MCP module.
+
+Register the AI development product and load the module:
 
 ```magik
 smallworld_product.add_product("C:\path\to\sw_ai_dev_prd")
@@ -68,8 +87,9 @@ $
 ```
 
 `new(0)` requests an available HTTP port; `port()` returns the actual HTTP
-port after startup. `start()` also starts the separate ephemeral TCP bridge
-and registers the built-in tools. `stop()` shuts down both servers and the
+port after startup. Built-in tool files register their definitions when the
+module loads. `start()` starts the separate ephemeral TCP bridge and exposes
+the registry's current tools. `stop()` shuts down both servers and the
 Magik listener. Stop every running instance explicitly before unloading the
 module or ending the session.
 
@@ -83,6 +103,46 @@ Use `magik_mcp_server.register_tool(tool)` and
 `magik_mcp_server.remove_tool(tool_id)` to change the active registry. The Java
 MCP server is updated at runtime; clients can rediscover the current tools with
 `tools/list`.
+
+## Adding a tool
+
+Each built-in has its own file and exemplar under
+`sw_ai_dev_prd/modules/sw_mcp/source/tools/`. There is no central tool dispatcher
+or built-in registration list.
+
+1. Define an exemplar in the `user` package with `execute(arguments)`.
+   It receives the decoded argument object and returns a string or another
+   JSON-compatible result. Errors propagate to the common MCP error handler.
+2. Define `definition()` to return a `magik_mcp_tool` containing its stable ID,
+   MCP name, description, JSON input schema, timeout in seconds, and `_self`
+   as the executor.
+3. End the file with a registration chunk:
+
+   ```magik
+   mcp_tool_registry.register(my_tool.definition(), _true)
+   $
+   ```
+
+4. Add the file name without its extension to `source/tools/load_list.txt`.
+   Load dependencies before their consumers; the test-running tool reuses
+   `mcp_load_product_tool.execute()` for product and module loading.
+
+The registry is loaded before the tool files. Registration also updates an
+already running MCP server, so tool files in other modules can register with
+the same registry when their modules load. Those modules must require `sw_mcp`.
+
+`register(tool)` remains strict: duplicate IDs or MCP names are errors.
+The explicit second argument `_true` allows registration or replacement of
+the same ID and MCP name, so reloading a built-in file refreshes its definition.
+Replacing a tool cannot rename it or take another tool's name. Executors must
+implement `execute(arguments)`. When the server is active, Java validates the
+replacement specification before updating it, and the Magik registry commits
+the replacement only after that succeeds. Replacement does not cancel an
+execution already in progress.
+
+After upgrading from the former selector-based executor model, restart
+Smallworld and load the rebuilt bundles and module in a fresh session; existing
+registry instances may still contain selector executors and the old slot layout.
 
 ## Connect VS Code
 
@@ -122,11 +182,13 @@ authorization design.
 
 `mvn clean verify` builds both bundles and runs the Java bridge protocol tests
 and the Apache Felix bundle integration test, including tool discovery, dynamic
-registration/removal, a bridged tool call, and shutdown. These tests do not run
+registration/removal, validated replacement, a bridged tool call, and shutdown. These tests do not run
 the Smallworld activator or execute Magik.
 
 After replacing the bundles, restart Smallworld and check
 `osgi_bundle_manager.all_bundles()` for both symbolic names if loading fails.
 In a compatible Smallworld session, load `sw_mcp_test` and run its MUnit tests
-with the installation's normal runner. Magik module loading, MUnit execution,
+with the installation's normal runner. Its tests cover built-in self-registration,
+executor-object dispatch, and strict versus explicit replacement registration.
+Magik module loading, MUnit execution,
 and VS Code connectivity require a live Smallworld session.

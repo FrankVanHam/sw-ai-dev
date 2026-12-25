@@ -1,0 +1,58 @@
+#% text_encoding = iso8859_1
+_package user
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+## Runs a test module and returns its MUnit XML report through MCP.
+def_slotted_exemplar(:mcp_run_tests_tool, {})
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+_method mcp_run_tests_tool.definition()
+	## Returns the tool metadata with _self as its executor.
+	_local schema << json_encoder.new().generate_string(
+		hash_table.new_with(
+			:type, "object",
+			:properties, hash_table.new_with(
+				:product_name, hash_table.new_with(:type, "string"),
+				:module_name, hash_table.new_with(:type, "string")),
+			:required, {"product_name", "module_name"}))
+	_return magik_mcp_tool.new(
+		"run_unit_tests",
+		"magik_run_unit_tests",
+		"Runs a test module and returns its structured XML report.",
+		schema,
+		1800,
+		_self)
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+_method mcp_run_tests_tool.execute(arguments)
+	## Runs ARGUMENTS[:module_name] in :product_name and returns raw XML text.
+	_local product_name << arguments[:product_name]
+	_local module_name << arguments[:module_name]
+	_if product_name _is _unset _orif product_name.empty?
+	_then
+		condition.raise(:error, :string, "product_name is required")
+	_endif
+	_if module_name _is _unset _orif module_name.empty?
+	_then
+		condition.raise(:error, :string, "module_name is required")
+	_endif
+
+	_local product_symbol << product_name.as_symbol()
+	mcp_load_product_tool.execute(
+		hash_table.new_with(:product_name, product_name, :module_names, {module_name}))
+
+	_local output << internal_text_output_stream.new()
+	_local runner << sw:xml_test_runner.new(output)
+	_local test_module << sw_module_manager.module(module_name.as_symbol())
+	_local test_suite << sw:module_test_suite.new_for_test_module(test_module)
+	runner.run_in_foreground(test_suite)
+	_return output.string
+_endmethod
+$
+
+mcp_tool_registry.register(mcp_run_tests_tool.definition(), _true)
+$

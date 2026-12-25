@@ -72,6 +72,33 @@ public class McpServerExemplar {
                 MagikInteropUtils.fromMagikInteger(timeoutSeconds));
     }
 
+    /**
+     * Replaces the metadata of an existing tool while preserving its ID and name.
+     *
+     * @param id Magik string containing the registered tool ID
+     * @param name Magik string containing the unchanged MCP tool name
+     * @param description Magik string describing the tool
+     * @param inputSchemaJson Magik string containing the input JSON schema
+     * @param timeoutSeconds Magik integer timeout from 1 to 86400 seconds
+     * @throws IllegalArgumentException if conversion or registration validation fails
+     * @throws IOException if the replacement schema cannot be parsed
+     */
+    @MagikMethod("replace_tool()")
+    @MagikPragma(classifyLevel = ClassifyLevel.RESTRICTED, topics = {"mcp"})
+    @MagikDocumentation(documentation = "Replaces tool ID's metadata. NAME must remain unchanged; DESCRIPTION, "
+            + "INPUT_SCHEMA_JSON and TIMEOUT_SECONDS define the replacement. Returns no value. "
+            + "Invalid definitions raise a Java error.")
+    public final void replaceTool(
+            Object id, Object name, Object description, Object inputSchemaJson, Object timeoutSeconds)
+            throws IOException {
+        server.replaceTool(
+                MagikInteropUtils.fromMagikString(id),
+                MagikInteropUtils.fromMagikString(name),
+                MagikInteropUtils.fromMagikString(description),
+                MagikInteropUtils.fromMagikString(inputSchemaJson),
+                MagikInteropUtils.fromMagikInteger(timeoutSeconds));
+    }
+
     @MagikMethod("remove_tool()")
     @MagikPragma(classifyLevel = ClassifyLevel.RESTRICTED, topics = {"mcp"})
     @MagikDocumentation(documentation = "Removes a registered MCP tool by its unique ID.")

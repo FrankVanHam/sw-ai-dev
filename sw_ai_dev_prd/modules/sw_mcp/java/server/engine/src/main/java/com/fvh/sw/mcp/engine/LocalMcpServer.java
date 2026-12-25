@@ -114,15 +114,7 @@ public final class LocalMcpServer {
     public synchronized void registerTool(
             String id, String name, String description, String inputSchemaJson, int timeoutSeconds)
             throws IOException {
-        ToolRegistration registration = new ToolRegistration(
-                requireText(id, "Tool ID"),
-                requireText(name, "Tool name"),
-                Objects.requireNonNull(description, "Tool description"),
-                Objects.requireNonNull(inputSchemaJson, "Tool input schema"),
-                timeoutSeconds);
-        if (timeoutSeconds < 1 || timeoutSeconds > 86400) {
-            throw new IllegalArgumentException("Tool timeout must be between 1 and 86400 seconds");
-        }
+        ToolRegistration registration = createRegistration(id, name, description, inputSchemaJson, timeoutSeconds);
         if (toolsById.containsKey(registration.id())) {
             throw new IllegalArgumentException("Duplicate tool ID: " + registration.id());
         }
@@ -134,6 +126,53 @@ public final class LocalMcpServer {
             mcp.addTool(createToolSpecification(registration));
         }
         toolsById.put(registration.id(), registration);
+    }
+
+    /**
+     * Replaces an existing tool definition without changing its ID or MCP name.
+     * The new specification is built before updating the running server or registry.
+     *
+     * @param id non-blank internal ID of an existing tool
+     * @param name unchanged MCP name of the existing tool
+     * @param description non-null description presented to MCP clients
+     * @param inputSchemaJson non-null JSON schema for tool arguments
+     * @param timeoutSeconds connection and read timeout from 1 to 86400 seconds
+     * @throws NullPointerException if a string argument is {@code null}
+     * @throws IllegalArgumentException if the ID is unknown, the name changes,
+     *     or a registration field is invalid
+     * @throws IOException if the replacement schema cannot be parsed
+     */
+    public synchronized void replaceTool(
+            String id, String name, String description, String inputSchemaJson, int timeoutSeconds)
+            throws IOException {
+        ToolRegistration registration = createRegistration(id, name, description, inputSchemaJson, timeoutSeconds);
+        ToolRegistration previous = toolsById.get(registration.id());
+        if (previous == null) {
+            throw new IllegalArgumentException("Unknown tool ID: " + registration.id());
+        }
+        if (!previous.name().equals(registration.name())) {
+            throw new IllegalArgumentException("Replacing a tool must preserve its MCP name");
+        }
+        var specification = createToolSpecification(registration);
+        if (mcp != null) {
+            mcp.addTool(specification);
+        }
+        toolsById.put(registration.id(), registration);
+    }
+
+    /** Validates registration fields shared by initial registration and replacement. */
+    private static ToolRegistration createRegistration(
+            String id, String name, String description, String inputSchemaJson, int timeoutSeconds) {
+        ToolRegistration registration = new ToolRegistration(
+                requireText(id, "Tool ID"),
+                requireText(name, "Tool name"),
+                Objects.requireNonNull(description, "Tool description"),
+                Objects.requireNonNull(inputSchemaJson, "Tool input schema"),
+                timeoutSeconds);
+        if (timeoutSeconds < 1 || timeoutSeconds > 86400) {
+            throw new IllegalArgumentException("Tool timeout must be between 1 and 86400 seconds");
+        }
+        return registration;
     }
 
     /**

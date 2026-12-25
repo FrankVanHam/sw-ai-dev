@@ -32,7 +32,7 @@ _method mcp_server_test.test_registry_add_remove()
 		"Test tool",
 		"{}",
 		10,
-		:unused)
+		_self)
 	_local duplicate_id_rejected? << _false
 	_local duplicate_name_rejected? << _false
 
@@ -46,7 +46,7 @@ _method mcp_server_test.test_registry_add_remove()
 			"Duplicate ID",
 			"{}",
 			10,
-			:unused))
+			_self))
 	_when error
 		duplicate_id_rejected? << _true
 	_endtry
@@ -59,7 +59,7 @@ _method mcp_server_test.test_registry_add_remove()
 			"Duplicate name",
 			"{}",
 			10,
-			:unused))
+			_self))
 	_when error
 		duplicate_name_rejected? << _true
 	_endtry
@@ -67,5 +67,236 @@ _method mcp_server_test.test_registry_add_remove()
 
 	registry.remove(tool_id.copy())
 	_self.assert_unset(registry.tool(tool_id.copy()))
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+_method mcp_server_test.execute(arguments)
+	## Supplies a controllable executor for registry and response tests.
+	_if arguments[:raise_error?] _is _true
+	_then
+		_self.raise_tool_error()
+	_endif
+	_return arguments[:text]
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+_private _method mcp_server_test.raise_tool_error()
+	# Raises an error from a distinct frame to test pre-unwind traceback capture.
+	condition.raise(:error, :string, "MCP regression tool failure")
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+_method mcp_server_test.test_tool_error_response_with_traceback()
+	## Checks error correlation, the original raising frame, and a subsequent successful call.
+	_local server << magik_mcp_server.new(0)
+	_local id << "mcp_error_response_test"
+	mcp_tool_registry.register(magik_mcp_tool.new(
+		id, id, "Error response test", "{}", 10, _self))
+	_protect
+		_local response << server.execute_tool_request(hash_table.new_with(
+			:id, "failed-request",
+			:tool_id, id,
+			:arguments, hash_table.new_with(
+				:raise_error?, _true,
+				:secret, "mcp_sensitive_test_argument")))
+		_self.assert_equals("failed-request", response[:id])
+		_self.assert_false(response[:success])
+		_local text << response[:text]
+		_self.assert_not_unset(text.index_of_seq("MCP regression tool failure"))
+		_self.assert_not_unset(text.index_of_seq("Traceback:"))
+		_self.assert_not_unset(text.index_of_seq("raise_tool_error"))
+		_self.assert_unset(text.index_of_seq("mcp_sensitive_test_argument"))
+
+		response << server.execute_tool_request(hash_table.new_with(
+			:id, "successful-request",
+			:tool_id, id,
+			:arguments, hash_table.new_with(:text, "unchanged result")))
+		_self.assert_equals("successful-request", response[:id])
+		_self.assert_true(response[:success])
+		_self.assert_equals("unchanged result", response[:text])
+	_protection
+		mcp_tool_registry.remove(id)
+	_endprotect
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+_method mcp_server_test.test_tool_result_encoding()
+	## Preserves empty text and JSON-encodes structured successful results.
+	_local server << magik_mcp_server.new(0)
+	_local id << "mcp_result_encoding_test"
+	mcp_tool_registry.register(magik_mcp_tool.new(
+		id, id, "Result encoding test", "{}", 10, _self))
+	_protect
+		_local response << server.execute_tool_request(hash_table.new_with(
+			:id, "empty-result",
+			:tool_id, id,
+			:arguments, hash_table.new_with(:text, "")))
+		_self.assert_true(response[:success])
+		_self.assert_equals("", response[:text])
+
+		response << server.execute_tool_request(hash_table.new_with(
+			:id, "json-result",
+			:tool_id, id,
+			:arguments, hash_table.new_with(:text, hash_table.new_with(:value, 42))))
+		_self.assert_true(response[:success])
+		_self.assert_not_unset(response[:text])
+		_local decoded << json_decoder.new().parse_string(response[:text])
+		_self.assert_equals(42, decoded[:value])
+	_protection
+		mcp_tool_registry.remove(id)
+	_endprotect
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+_method mcp_server_test.test_module_load_false_is_tool_error()
+	## Checks that a false Module Manager result is returned as an error with a traceback.
+	_local server << magik_mcp_server.new(0)
+	_protect
+		stub_method_helper.replace_method(
+			sw_module_manager,
+			:|module_is_loaded?()|,
+			_proc(module_name, _optional version)
+				_return _false
+			_endproc)
+		stub_method_helper.replace_method(
+			sw_module_manager,
+			:|load_module()|,
+			_proc(module_name, _optional version, _gather options)
+				_return _false
+			_endproc)
+		_local response << server.execute_tool_request(hash_table.new_with(
+			:id, "failed-module-request",
+			:tool_id, "load_product_or_modules",
+			:arguments, hash_table.new_with(
+				:product_name, "sw_ai_dev_prd",
+				:module_names, {"mcp_test_failed_module"})))
+		_self.assert_false(response[:success])
+		_self.assert_not_unset(
+			response[:text].index_of_seq("Module could not be loaded: mcp_test_failed_module"))
+		_self.assert_not_unset(response[:text].index_of_seq("load_or_reload_module"))
+	_protection
+		stub_method_helper.restore_stubbed_method(sw_module_manager, :|load_module()|)
+		stub_method_helper.restore_stubbed_method(sw_module_manager, :|module_is_loaded?()|)
+	_endprotect
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+_method mcp_server_test.test_builtin_self_registration()
+	## Checks that loading each built-in file registered its own executor.
+	_for executor _over {
+		mcp_remove_exemplar_tool,
+		mcp_load_product_tool,
+		mcp_run_tests_tool}.elements()
+	_loop
+		_local definition << executor.definition()
+		_local registered << mcp_tool_registry.tool(definition.id)
+		_self.assert_not_unset(registered)
+		_self.assert_true(registered.executor _is executor)
+	_endloop
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+_method mcp_server_test.test_registry_explicit_replacement()
+	## Replaces a definition and dispatches through the stored executor object.
+	_local registry << magik_mcp_tool_registry.new()
+	_local definition << magik_mcp_tool.new(
+		"replace_test", "replace_test", "Original", "{}", 10, mcp_remove_exemplar_tool)
+	_local replacement << magik_mcp_tool.new(
+		"replace_test", "replace_test", "Replacement", "{}", 20, _self)
+	registry.register(definition)
+	registry.register(replacement, _true)
+	_self.assert_true(registry.tool("replace_test") _is replacement)
+	_self.assert_equals(1, registry.tools().size)
+	_self.assert_equals(
+		"executor result",
+		registry.tool("replace_test").executor.execute(
+			hash_table.new_with(:text, "executor result")))
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+_method mcp_server_test.test_registry_rejects_invalid_replacement()
+	## Keeps the original definition when a replacement changes its name or executor protocol.
+	_local registry << magik_mcp_tool_registry.new()
+	_local definition << magik_mcp_tool.new(
+		"replace_test", "replace_test", "Original", "{}", 10, _self)
+	registry.register(definition)
+
+	_local rename_rejected? << _false
+	_try _with failure
+		registry.register(magik_mcp_tool.new(
+			"replace_test", "renamed", "Replacement", "{}", 10, _self), _true)
+	_when error
+		rename_rejected? << _true
+	_endtry
+	_self.assert_true(rename_rejected?)
+	_self.assert_true(registry.tool("replace_test") _is definition)
+
+	_local executor_rejected? << _false
+	_try _with failure
+		registry.register(magik_mcp_tool.new(
+			"replace_test", "replace_test", "Replacement", "{}", 10, :unused), _true)
+	_when error
+		executor_rejected? << _true
+	_endtry
+	_self.assert_true(executor_rejected?)
+	_self.assert_true(registry.tool("replace_test") _is definition)
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+_method mcp_server_test.test_remove_exemplar_unknown_package()
+	## Rejects an unknown package without changing the caller's current package.
+	_local original_package << !current_package!
+	_local package_name << :mcp_missing_test_package
+	_self.assert_false(original_package.all_packages.includes_key?(package_name))
+	_local rejected? << _false
+	_try _with failure
+		mcp_remove_exemplar_tool.execute(hash_table.new_with(
+			:qualified_name, "mcp_missing_test_package:example"))
+	_when error
+		rejected? << _true
+		_self.assert_equals(
+			"Unknown package: mcp_missing_test_package",
+			failure[:string])
+	_endtry
+	_self.assert_true(rejected?)
+	_self.assert_true(!current_package! _is original_package)
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+_method mcp_server_test.test_remove_exemplar_restores_package()
+	## Removes a user exemplar from a different dynamic package and restores that package.
+	_local original_package << !current_package!
+	_block
+		_dynamic !current_package! << package(:user)
+		def_slotted_exemplar(:mcp_remove_test_fixture, {})
+		_local removed? << _false
+		_protect
+			_block
+				_dynamic !current_package! << package(:sw)
+				_local caller_package << !current_package!
+				_local result << mcp_remove_exemplar_tool.execute(hash_table.new_with(
+					:qualified_name, "user:mcp_remove_test_fixture"))
+				removed? << _true
+				_self.assert_true(!current_package! _is caller_package)
+				_self.assert_equals("Removed exemplar user:mcp_remove_test_fixture", result)
+			_endblock
+		_protection
+			_if _not removed?
+			_then
+				remove_exemplar(:mcp_remove_test_fixture)
+			_endif
+		_endprotect
+	_endblock
+	_self.assert_true(!current_package! _is original_package)
 _endmethod
 $

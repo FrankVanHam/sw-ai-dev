@@ -7,8 +7,7 @@ _pragma(classify_level=restricted, topic={mcp})
 def_slotted_exemplar(:magik_mcp_tool_registry,
 	{
 		{:tools_by_id, _unset},
-		{:active_server, _unset},
-		{:builtins_initialized?, _false}
+		{:active_server, _unset}
 	})
 $
 
@@ -22,27 +21,40 @@ _pragma(classify_level=restricted, topic={mcp})
 _private _method magik_mcp_tool_registry.init()
 	.tools_by_id << equality_hash_table.new()
 	.active_server << _unset
-	.builtins_initialized? << _false
 	>> _self
 _endmethod
 $
 
 _pragma(classify_level=restricted, topic={mcp})
-_method magik_mcp_tool_registry.register(tool)
+_method magik_mcp_tool_registry.register(tool, _optional replace_existing?)
+	## Registers TOOL; explicit REPLACE_EXISTING? permits replacing the same ID and name.
 	_lock .tools_by_id
 		_if _not tool.is_kind_of?(magik_mcp_tool)
 		_then
 			condition.raise(:error, :string, "Expected a magik_mcp_tool")
 		_endif
 
-		_if .tools_by_id[tool.id] _isnt _unset
+		_if tool.executor _is _unset _orif _not tool.executor.responds_to?(:|execute()|)
 		_then
-			condition.raise(:error, :string, write_string("Duplicate tool ID: ", tool.id))
+			condition.raise(:error, :string, "Tool executor must implement execute(arguments)")
+		_endif
+
+		_local previous << .tools_by_id[tool.id]
+		_if previous _isnt _unset
+		_then
+			_if replace_existing? _isnt _true
+			_then
+				condition.raise(:error, :string, write_string("Duplicate tool ID: ", tool.id))
+			_endif
+			_if previous.name ~= tool.name
+			_then
+				condition.raise(:error, :string, "Replacing a tool must preserve its MCP name")
+			_endif
 		_endif
 
 		_for existing _over .tools_by_id.elements()
 		_loop
-			_if existing.name = tool.name
+			_if existing.id ~= tool.id _andif existing.name = tool.name
 			_then
 				condition.raise(:error, :string, write_string("Duplicate tool name: ", tool.name))
 			_endif
@@ -50,7 +62,12 @@ _method magik_mcp_tool_registry.register(tool)
 
 		_if .active_server _isnt _unset
 		_then
-			.active_server.register_tool_with_java(tool)
+			_if previous _is _unset
+			_then
+				.active_server.register_tool_with_java(tool)
+			_else
+				.active_server.replace_tool_with_java(tool)
+			_endif
 		_endif
 
 		.tools_by_id[tool.id] << tool
@@ -125,18 +142,6 @@ _method magik_mcp_tool_registry.detach(server)
 			.active_server << _unset
 		_endif
 	_endlock
-_endmethod
-$
-
-_pragma(classify_level=restricted, topic={mcp})
-_method magik_mcp_tool_registry.builtins_initialized?()
-	>> .builtins_initialized?
-_endmethod
-$
-
-_pragma(classify_level=restricted, topic={mcp})
-_method magik_mcp_tool_registry.mark_builtins_initialized()
-	.builtins_initialized? << _true
 _endmethod
 $
 

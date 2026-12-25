@@ -4,6 +4,11 @@ description
 	Provides a local MCP server through Magik-Java interoperability.
 end
 
+requires
+	munit_base
+	munit_xml_base
+end
+
 requires_java
 	com.fvh.sw.mcp
 end

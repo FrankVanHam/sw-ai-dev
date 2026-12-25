@@ -1,0 +1,112 @@
+#% text_encoding = iso8859_1
+_package user
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+## Loads products and loads or reloads their requested modules for MCP tools.
+def_slotted_exemplar(:mcp_load_product_tool, {})
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+_method mcp_load_product_tool.definition()
+	## Returns the tool metadata with _self as its executor.
+	_local schema << json_encoder.new().generate_string(
+		hash_table.new_with(
+			:type, "object",
+			:properties, hash_table.new_with(
+				:product_name, hash_table.new_with(:type, "string"),
+				:module_names, hash_table.new_with(
+					:type, "array",
+					:items, hash_table.new_with(:type, "string"))),
+			:required, {"product_name"}))
+	_return magik_mcp_tool.new(
+		"load_product_or_modules",
+		"magik_load_product_or_modules",
+		"Loads or reloads a product and the requested modules.",
+		schema,
+		120,
+		_self)
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+_method mcp_load_product_tool.execute(arguments)
+	## Loads ARGUMENTS[:product_name] and optional :module_names, returning a confirmation.
+	_local product_name << arguments[:product_name]
+	_if product_name _is _unset _orif product_name.empty?
+	_then
+		condition.raise(:error, :string, "product_name is required")
+	_endif
+
+	_local product_symbol << product_name.as_symbol()
+	_local product << smallworld_product.product(product_symbol)
+	_if product _is _unset
+	_then
+		product << smallworld_product.add_product(product_symbol)
+	_else
+		product.reinitialise()
+	_endif
+
+	_local module_names << arguments[:module_names]
+	_if module_names _isnt _unset
+	_then
+		_for module_name _over module_names.fast_elements()
+		_loop
+			_self.load_or_reload_module(module_name.as_symbol())
+		_endloop
+	_endif
+
+	_return write_string("Loaded product ", product_symbol)
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+_private _method mcp_load_product_tool.load_or_reload_module(module_name)
+	# Loads a module or reloads it and its direct prerequisites.
+	_local loaded?, compatible?, loaded_version
+	(loaded?, compatible?, loaded_version) <<
+		sw_module_manager.module_is_loaded?(module_name)
+	_if _not loaded?
+	_then
+		_self.load_module(module_name)
+	_else
+		_local module << sw_module_manager.module(module_name)
+		_for prerequisite_data _over module.prerequisites.fast_elements()
+		_loop
+			_local prerequisite_name, prerequisite_version
+			_local prerequisite_loaded?, prerequisite_compatible?
+			(prerequisite_name, prerequisite_version) << (_scatter prerequisite_data)
+			(prerequisite_loaded?, prerequisite_compatible?) <<
+				sw_module_manager.module_is_loaded?(prerequisite_name, prerequisite_version)
+			_if prerequisite_loaded?
+			_then
+				_self.load_module(
+					prerequisite_name,
+					prerequisite_version,
+					_true)
+			_else
+				_self.load_module(prerequisite_name, prerequisite_version)
+			_endif
+		_endloop
+
+		_self.load_module(module_name, _unset, _true)
+	_endif
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+_private _method mcp_load_product_tool.load_module(module_name, _optional version, force_reload?)
+	# Converts an unsuccessful Module Manager return value into a tool error.
+	_if sw_module_manager.load_module(
+		module_name, version, :force_reload?, force_reload?.default(_false)) _isnt _true
+	_then
+		condition.raise(
+			:error,
+			:string,
+			write_string("Module could not be loaded: ", module_name))
+	_endif
+_endmethod
+$
+
+mcp_tool_registry.register(mcp_load_product_tool.definition(), _true)
+$
