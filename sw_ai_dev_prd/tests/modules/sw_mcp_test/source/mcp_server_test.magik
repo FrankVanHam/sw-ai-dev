@@ -3,14 +3,14 @@ _package user
 $
 
 _pragma(classify_level=restricted, topic={mcp})
-## Tests the Java-backed MCP server lifecycle.
+## Tests the Magik-backed MCP server lifecycle and tool registry.
 def_slotted_exemplar(:mcp_server_test, {}, :test_case)
 $
 
 _pragma(classify_level=restricted, topic={mcp})
 _method mcp_server_test.test_lifecycle()
-	## Starts a server on an available port and stops it.
-	_local server << mcp_server.new(0)
+	## Starts the Magik bridge and MCP server on available ports, then stops both.
+	_local server << magik_mcp_server.new(0)
 	_protect
 		server.start()
 		_self.assert_true(server.port() > 0)
@@ -18,5 +18,54 @@ _method mcp_server_test.test_lifecycle()
 		server.stop()
 	_endprotect
 	server.stop()
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+_method mcp_server_test.test_registry_add_remove()
+	## Adds and removes a tool definition from an independent registry.
+	_local registry << magik_mcp_tool_registry.new()
+	_local tool_id << "mcp_test_tool"
+	_local tool << magik_mcp_tool.new(
+		tool_id.copy(),
+		"mcp_test_tool",
+		"Test tool",
+		"{}",
+		10,
+		:unused)
+	_local duplicate_id_rejected? << _false
+	_local duplicate_name_rejected? << _false
+
+	_self.assert_true(tool.id _isnt tool_id)
+	registry.register(tool)
+	_self.assert_true(registry.tool(tool_id) _is tool)
+	_try _with failure
+		registry.register(magik_mcp_tool.new(
+			tool_id.copy(),
+			"another_tool_name",
+			"Duplicate ID",
+			"{}",
+			10,
+			:unused))
+	_when error
+		duplicate_id_rejected? << _true
+	_endtry
+	_self.assert_true(duplicate_id_rejected?)
+
+	_try _with failure
+		registry.register(magik_mcp_tool.new(
+			"another_tool_id",
+			"mcp_test_tool",
+			"Duplicate name",
+			"{}",
+			10,
+			:unused))
+	_when error
+		duplicate_name_rejected? << _true
+	_endtry
+	_self.assert_true(duplicate_name_rejected?)
+
+	registry.remove(tool_id.copy())
+	_self.assert_unset(registry.tool(tool_id.copy()))
 _endmethod
 $

@@ -1,0 +1,167 @@
+#% text_encoding = iso8859_1
+_package user
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+## Owns the Magik registry, bridge listener thread, and Java MCP server.
+def_slotted_exemplar(:magik_mcp_server,
+	{
+		{:java_server, _unset},
+		{:registry, _unset},
+		{:listener_thread, _unset},
+		{:started?, _false}
+	})
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+_method magik_mcp_server.new(_optional port)
+	>> _clone.init(port)
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+_private _method magik_mcp_server.init(_optional port)
+	.java_server << mcp_server.new(port.default(0))
+	.registry << user:mcp_tool_registry
+	.listener_thread << _unset
+	.started? << _false
+	>> _self
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+_method magik_mcp_server.start()
+	_if .started?
+	_then
+		condition.raise(:error, :string, "Magik MCP server is already running")
+	_endif
+
+	_protect
+		.java_server.start_bridge()
+		.registry.attach(_self)
+		_self.start_listener_thread()
+		.java_server.start()
+		.started? << _true
+	_protection
+		_if .started? _isnt _true
+		_then
+			.registry.detach(_self)
+			.java_server.stop()
+		_endif
+	_endprotect
+	>> _self
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+_method magik_mcp_server.stop()
+	.registry.detach(_self)
+	.started? << _false
+	.java_server.stop()
+	.listener_thread << _unset
+	>> _self
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+_method magik_mcp_server.port()
+	>> .java_server.port()
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+_method magik_mcp_server.register_tool(tool)
+	.registry.register(tool)
+	>> tool
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+_method magik_mcp_server.remove_tool(id)
+	>> .registry.remove(id)
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+_method magik_mcp_server.accept_bridge_request()
+	>> .java_server.accept_bridge_request()
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+_method magik_mcp_server.handle_bridge_request(request_json)
+	_self.dispatch_bridge_request(request_json)
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+_method magik_mcp_server.register_tool_with_java(tool)
+	.java_server.register_tool(
+		tool.id,
+		tool.name,
+		tool.description,
+		tool.input_schema_json,
+		tool.timeout_seconds)
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+_method magik_mcp_server.remove_tool_from_java(tool)
+	.java_server.remove_tool(tool.id)
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+_private _method magik_mcp_server.start_listener_thread()
+	_local server << _self
+	.listener_thread <<
+		_proc@magik_mcp_listener()
+			_import server
+			_loop
+				request_json << server.accept_bridge_request()
+				_if request_json _is _unset
+				_then
+					_leave
+				_endif
+				server.handle_bridge_request(request_json)
+			_endloop
+		_endproc.fork()
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+_private _method magik_mcp_server.dispatch_bridge_request(request_json)
+	request << json_decoder.new().parse_string(request_json)
+	request_id << request[:id]
+	tool << .registry.tool(request[:tool_id])
+	success? << _true
+	_try _with failure
+		_if tool _is _unset
+		_then
+			condition.raise(
+				:error,
+				:string,
+				write_string("Unknown tool ID: ", request[:tool_id]))
+		_endif
+		result << mcp_tool_operations.execute(tool.executor, request[:arguments])
+		text <<
+			_if result.is_class_of?("")
+			_then
+				result
+			_else
+				json_encoder.new().generate_string(result)
+			_endif
+	_when error
+		success? << _false
+		text << failure.report_contents_string
+	_endtry
+
+	response_json <<
+		json_encoder.new().generate_string(
+			hash_table.new_with(
+				:id, request_id,
+				:success, success?,
+				:text, text))
+	.java_server.respond_bridge_request(request_id, response_json)
+_endmethod
+$

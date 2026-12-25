@@ -1,0 +1,19 @@
+{
+	"folders": [
+		{
+			"path": "."
+		},
+		{
+			"path": "Z:/core"
+		},
+		{
+			"path": "G:/deco/eo"
+		},
+		{
+			"path": "G:/output/condition2"
+		}
+	],
+	"settings": {
+		"java.configuration.updateBuildConfiguration": "disabled"
+	}
+}

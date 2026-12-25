@@ -71,6 +71,46 @@ parentheses, for example `"new()"`, `"parse()"`, or `"set_level()"`, and use
 the intended Magik spelling rather than assuming Java camel-case names are
 exposed automatically.
 
+### Magik classification and documentation
+
+Use `@MagikPragma` and `@MagikDocumentation` on Java-backed exemplars and
+Magik-facing methods to supply their Magik classification and documentation.
+Choose the classification level and topics for the actual interface, following
+the Magik development skill; `restricted` is a classification, not access control.
+For public `basic` or `advanced` methods, describe the operation, inputs,
+return value, and relevant side effects and errors. Keep the text consistent
+with the implementation. JavaDoc alone does not supply these annotations.
+
+These annotations provide metadata; `@MagikExemplar` and `@MagikMethod` still
+define the Magik-facing exemplar and selector. For example, the MCP wrapper
+uses the following pattern:
+
+```java
+import com.gesmallworld.magik.commons.interop.annotations.MagikDocumentation;
+import com.gesmallworld.magik.commons.interop.annotations.MagikExemplar;
+import com.gesmallworld.magik.commons.interop.annotations.MagikMethod;
+import com.gesmallworld.magik.commons.interop.annotations.MagikPragma;
+import com.gesmallworld.magik.commons.interop.annotations.MagikPragma.ClassifyLevel;
+import com.gesmallworld.magik.commons.interop.annotations.Name;
+import java.io.IOException;
+
+@MagikExemplar(@Name(value = "mcp_server", pkg = "user"))
+@MagikPragma(classifyLevel = ClassifyLevel.RESTRICTED, topics = {"mcp"})
+@MagikDocumentation(documentation = "Controls the loopback MCP server.")
+public class McpServerExemplar {
+    @MagikMethod("start_bridge()")
+    @MagikPragma(classifyLevel = ClassifyLevel.RESTRICTED, topics = {"mcp"})
+    @MagikDocumentation(documentation = "Starts the authenticated loopback bridge listener.")
+    public final void startBridge() throws IOException {
+        server.startBridge();
+    }
+}
+```
+
+The method body is illustrative; the real wrapper owns `server` and declares
+its initializer and constructor selector. Verify annotation support and
+metadata discovery against the target installation and loaded bundle.
+
 Typical wrapper pattern:
 
 ```java

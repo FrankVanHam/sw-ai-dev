@@ -1,0 +1,59 @@
+#% text_encoding = iso8859_1
+_package user
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+## Describes a Magik tool exposed through the local MCP server.
+def_slotted_exemplar(:magik_mcp_tool,
+	{
+		{:id, _unset},
+		{:name, _unset},
+		{:description, _unset},
+		{:input_schema_json, _unset},
+		{:timeout_seconds, _unset},
+		{:executor, _unset}
+	})
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+magik_mcp_tool.define_slot_access(:id, :readable)
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+magik_mcp_tool.define_slot_access(:name, :readable)
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+magik_mcp_tool.define_slot_access(:description, :readable)
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+magik_mcp_tool.define_slot_access(:input_schema_json, :readable)
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+magik_mcp_tool.define_slot_access(:timeout_seconds, :readable)
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+magik_mcp_tool.define_slot_access(:executor, :readable)
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+_method magik_mcp_tool.new(id, name, description, input_schema_json, timeout_seconds, executor)
+	## Creates a tool definition and its Magik executor reference.
+	>> _clone.init(id, name, description, input_schema_json, timeout_seconds, executor)
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+_private _method magik_mcp_tool.init(id, name, description, input_schema_json, timeout_seconds, executor)
+	.id << id
+	.name << name
+	.description << description
+	.input_schema_json << input_schema_json
+	.timeout_seconds << timeout_seconds
+	.executor << executor
+	>> _self
+_endmethod
+$
