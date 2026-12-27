@@ -1,7 +1,7 @@
 # Method generator
 
-Load `sw_okf_generator` in the application session. It requires `sw_okf`,
-`method_finder`, and the `sw_markdown` Java bundle.
+Load `okf_generator` in the application session. It requires `okf`,
+`method_finder`, and the `markdown` Java bundle.
 
 `okf_method_generator` creates an OKF bundle of locally defined methods in the
 current application. The optional second argument filters the exemplar

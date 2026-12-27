@@ -1,7 +1,7 @@
 # Condition generator
 
-Load `sw_okf_generator` in the application session. It requires `sw_okf`,
-`method_finder`, and the `sw_markdown` Java bundle.
+Load `okf_generator` in the application session. It requires `okf`,
+`method_finder`, and the `markdown` Java bundle.
 
 `okf_condition_generator` builds an OKF bundle from the conditions registered
 in the current application. Supply a destination directory that does not
@@ -29,7 +29,7 @@ and can leave a partial output tree.
 
 ## Condition generator tests
 
-Load `sw_okf_generator_test` and select `okf_condition_generator_test` in
+Load `okf_generator_test` and select `okf_condition_generator_test` in
 MUnit for the small fixture test. Select `okf_condition_full_test` separately
 to check the complete current condition registry. The full test has a `slow`
 metadata topic, but a broader test selection can still include it.

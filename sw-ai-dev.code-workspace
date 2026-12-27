@@ -1,0 +1,22 @@
+{
+	"folders": [
+		{
+			"path": "."
+		},
+		{
+			"path": "D:/munit-5.3.0"
+		},
+		{
+			"path": "D:/SW-CoPilot/src/eo/core_libs"
+		},
+		{
+			"path": "D:/SW-CoPilot/src/eo/sw_core"
+		},
+		{
+			"path": "D:/SW-CoPilot/src/eo/sw_core_libs"
+		}
+	],
+	"settings": {
+		"java.configuration.updateBuildConfiguration": "disabled"
+	}
+}

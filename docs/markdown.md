@@ -76,7 +76,7 @@ lists, and string-valued mappings without losing their YAML types. A true
 identifier syntax `[A-Za-z_][A-Za-z0-9_-]*`. `utc_now()` returns an RFC 3339
 UTC timestamp string.
 
-Load the `sw_markdown` Magik module to read and write files:
+Load the `markdown` Magik module to read and write files:
 
 - `md_markdown.read_document_file(filename)` reads a UTF-8 text file and returns an `md_document`.
 - `md_markdown.write_document_file(filename, document)` renders an `md_document` and writes UTF-8 text.
@@ -88,14 +88,14 @@ directory for OSGi resolution.
 
 ## Magik unit tests
 
-The separate `sw_markdown_test` module lives in
-`sw_markdown_prd/tests/modules/sw_markdown_test`. The product's `tests` and
-production `modules` directories are siblings. It requires `sw_markdown` and MUnit's
+The separate `markdown_test` module lives in
+`ai_dev_prd/tests/modules/markdown_test`. The product's `tests` and
+production `modules` directories are siblings. It requires `markdown` and MUnit's
 `munit_base` module. Register this product and make the MUnit product available
 in the Smallworld session, then load the test module:
 
 ```magik
-sw_module_manager.load_module(:sw_markdown_test)
+sw_module_manager.load_module(:markdown_test)
 ```
 
 In the MUnit Test Runner, select `md_markdown_test` and run its test
@@ -121,4 +121,4 @@ their temporary files, including on failure.
 '''mvn install:install-file -Dfile=C:\Applications\Smallworld\5.3.6.1\electric_office\core\libs\com.gesmallworld.magik.commons-5.3.6.1-80.jar -DgroupId=sw.magik.local -DartifactId=commons -Dversion=5.3.6.1-80 -Dpackaging=jar'''
 - Keep the trailing `*` in the bundle plugin's `Import-Package` instruction so required Java package imports are also detected automatically.
 - Smallworld supplies `commons` and `interop` at runtime. Both use Maven's `provided` scope and are not copied into the product.
-- Run `mvn package` in `sw_ai_dev_prd\modules\sw_markdown\java\markdown` to build the JAR and copy it and the CommonMark and autolink runtime dependency JARs into `sw_ai_dev_prd\libs`.
+- Run `mvn package` in `ai_dev_prd\modules\markdown\java\markdown` to build the JAR and copy it and the CommonMark and autolink runtime dependency JARs into `ai_dev_prd\libs`.

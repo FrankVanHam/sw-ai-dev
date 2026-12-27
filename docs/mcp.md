@@ -1,18 +1,49 @@
 # Smallworld MCP server
 
-`sw_mcp` hosts the MCP Java SDK 1.1.5 stateless Streamable HTTP server inside
+`mcp` hosts the MCP Java SDK 1.1.5 stateless Streamable HTTP server inside
 the Smallworld JVM. Synchronous Java tool handlers forward requests over an
 authenticated, loopback-only TCP bridge. A Magik listener thread accepts each
 request and executes its registered pure-Magik tool executor.
 
+A typical way to start the server is:
+```
+_package user
+$
+
+smallworld_product.add_product("D:\munit-5.3.0")
+$
+smallworld_product.add_product("D:\SW5361\core\sw_core\modules\sw_dev_tools")
+$
+smallworld_product.add_product("C:\Users\frnkv\Documents\GitHub\sw-ai-dev\ai_dev_prd")
+$
+sw_module_manager.load_module("mcp")
+$
+_global s << magik_mcp_server.new(8000)
+$
+s.start()
+$
+```
+
 ## Tools
 The MCP server exposes three tools that let developers work on Smallworld
-Magik directly in a running session: `magik_remove_exemplar` removes a
-package-qualified exemplar before it is reloaded,
-`magik_load_product_or_modules` registers or reinitialises products and loads
-or reloads the requested modules, and `magik_run_unit_tests` loads and executes
-an MUnit test module and returns its XML report. Together, these tools let
-MCP-capable development agents update structural definitions, activate source
+Magik directly in a running session:
+
+### magik_load_product_or_modules
+`magik_load_product_or_modules` Load or reloads product and modules. If the product 
+is not loaded yet it will attempt to load the product with smallworld_product.add_product() so that means
+that the product needs to be registered in the `smallworld_registry` to be found.
+Any errors will be report to the VS Code so it can iterate on the Magik code until 
+it loads correctly.
+
+### magik_remove_exemplar
+`magik_remove_exemplar` removes apackage-qualified exemplar. This is typical required
+when the agent makes a patch adding a slot to an exemplar and it required a redefinition of the exemplar.
+
+### magik_run_unit_tests
+`magik_run_unit_tests` loads and executesan MUnit test module and returns its 
+XML report.
+
+Together, these tools let MCP-capable development agents update structural definitions, activate source
 changes, and verify behavior without leaving the live Smallworld environment.
 
 The Magik registry supports runtime tool additions and removals. These changes
@@ -82,11 +113,11 @@ adjust the versions in the POM if necessary.
 From the repository root:
 
 ```powershell
-mvn -f sw_ai_dev_prd\modules\sw_mcp\java\server\pom.xml clean verify
+mvn -f ai_dev_prd\modules\mcp\java\server\pom.xml clean verify
 ```
 
 Build from the parent POM so Maven builds the engine before the interoperability
-bundle. The `package` phase copies both bundles to `sw_ai_dev_prd\libs`:
+bundle. The `package` phase copies both bundles to `ai_dev_prd\libs`:
 
 - `mcp-1.0-SNAPSHOT.jar` (`com.fvh.sw.mcp`) contains the Magik-facing Java
   exemplar. This is the only bundle named in `requires_java`.
@@ -102,16 +133,16 @@ which requires the `osgi.serviceloader.processor` extender. Smallworld supplies
 `commons` and `interop` at runtime, so both use Maven's `provided` scope.
 
 Register the MUnit product using the installation's normal setup before loading
-`sw_mcp`. The module declares dependencies on `munit_base` for
+`mcp`. The module declares dependencies on `munit_base` for
 `module_test_suite` and `munit_xml_base` for `xml_test_runner`; Module Manager
 loads them before the MCP module.
 
 Register the AI development product and load the module:
 
 ```magik
-smallworld_product.add_product("C:\path\to\sw_ai_dev_prd")
+smallworld_product.add_product("C:\path\to\ai_dev_prd")
 $
-sw_module_manager.load_module(:sw_mcp)
+sw_module_manager.load_module(:mcp)
 $
 ```
 
@@ -153,7 +184,7 @@ MCP server is updated at runtime; clients can rediscover the current tools with
 ## Adding a tool
 
 Each built-in has its own file and exemplar under
-`sw_ai_dev_prd/modules/sw_mcp/source/tools/`. There is no central tool dispatcher
+`ai_dev_prd/modules/mcp/source/tools/`. There is no central tool dispatcher
 or built-in registration list.
 
 1. Define an exemplar in the `user` package with `execute(arguments)`.
@@ -175,7 +206,7 @@ or built-in registration list.
 
 The registry is loaded before the tool files. Registration also updates an
 already running MCP server, so tool files in other modules can register with
-the same registry when their modules load. Those modules must require `sw_mcp`.
+the same registry when their modules load. Those modules must require `mcp`.
 
 `register(tool)` remains strict: duplicate IDs or MCP names are errors.
 The explicit second argument `_true` allows registration or replacement of
@@ -236,7 +267,7 @@ the Smallworld activator or execute Magik.
 
 After replacing the bundles, restart Smallworld and check
 `osgi_bundle_manager.all_bundles()` for both symbolic names if loading fails.
-In a compatible Smallworld session, load `sw_mcp_test` and run its MUnit tests
+In a compatible Smallworld session, load `mcp_test` and run its MUnit tests
 with the installation's normal runner. Its tests cover built-in self-registration,
 executor-object dispatch, and strict versus explicit replacement registration.
 Magik module loading, MUnit execution,

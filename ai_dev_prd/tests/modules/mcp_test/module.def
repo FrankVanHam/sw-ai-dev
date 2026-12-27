@@ -1,0 +1,21 @@
+mcp_test 1
+
+description
+	Tests the Magik-facing MCP server lifecycle.
+end
+
+requires
+	mcp
+	munit_base
+end
+
+tests_modules
+	mcp
+end
+
+test
+	name mcp
+	topics munit,mcp
+	framework munit
+	args mcp_server_test
+end

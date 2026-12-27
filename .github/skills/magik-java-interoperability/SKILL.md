@@ -262,7 +262,7 @@ loaded successfully.
 ## This repository's Java project
 
 The Markdown integration in this repository is under
-`sw_markdown_prd/java/markdown`:
+`ai_dev_prd/modules/markdown/java/markdown`:
 
 - Maven coordinates are `com.fvh.sw.markdown:markdown`, and Java sources use
   package `com.fvh.sw.markdown`.
@@ -277,7 +277,7 @@ The Markdown integration in this repository is under
   does not guarantee OSGi runtime resolution.
 - The `package` phase copies `${project.build.finalName}.jar`, CommonMark and
   GitHub extension JARs, and the autolink runtime dependency into
-  `sw_markdown_prd/libs`. Build from the project directory with `mvn package`.
+  `ai_dev_prd/libs`. Build from the project directory with `mvn package`.
 - If Maven cannot resolve the Smallworld artifacts, install the matching
   `com.gesmallworld.magik.commons` and `com.gesmallworld.magik.interop` JARs
   from the target installation into the local Maven repository. Follow the

@@ -1,14 +1,14 @@
 # Generate an OKF datamodel
 
-The `sw_okf_generator` module uses `okf_datamodel_generator` to produce an
+The `okf_generator` module uses `okf_datamodel_generator` to produce an
 Open Knowledge Format (OKF) bundle describing the user collections of open
 Smallworld datasets. It reads dictionary metadata; it does not scan records.
 
 ## Prerequisites
 
-- Make the `sw_ai_dev_prd` product available to the target Smallworld
-  installation. The generator module requires `sw_okf` and `method_finder`;
-  `sw_okf` requires `sw_markdown` and its Java bundle. If the Markdown bundle
+- Make the `ai_dev_prd` product available to the target Smallworld
+  installation. The generator module requires `okf` and `method_finder`;
+  `okf` requires `markdown` and its Java bundle. If the Markdown bundle
   is not already available, follow the [Markdown build instructions](markdown.md#building-the-java-product).
 - Start the target application and open the datasets to document. Use their
   internal dataset names, not necessarily their displayed names.
@@ -22,14 +22,14 @@ not already registered. For example, replace the path below with the actual
 product directory:
 
 ```magik
-smallworld_product.add_product("C:\path\to\sw_ai_dev_prd")
+smallworld_product.add_product("C:\path\to\ai_dev_prd")
 $
-sw_module_manager.load_module(:sw_okf_generator)
+sw_module_manager.load_module(:okf_generator)
 $
 ```
 
 Module Manager loads the required modules when they are available. The module
-is named `sw_okf_generator`; `okf_datamodel_generator` is its generator
+is named `okf_generator`; `okf_datamodel_generator` is its generator
 exemplar.
 
 ## Run the generator

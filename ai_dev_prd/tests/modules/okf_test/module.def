@@ -1,0 +1,28 @@
+okf_test 1
+
+description
+	Tests OKF concept documents and bundle directory trees.
+end
+
+requires
+	okf
+	munit_base
+end
+
+tests_modules
+	okf
+end
+
+test
+	name okf
+	topics munit,okf
+	framework munit
+	args okf_concept_test
+end
+
+test
+	name okf_bundle
+	topics munit,okf
+	framework munit
+	args okf_bundle_test
+end

@@ -1,13 +1,13 @@
 # OKF support
 
-`sw_okf` contains an initial bundle writer and concept document builder.
+`okf` contains an initial bundle writer and concept document builder.
 
 Read [Wiring](./okf_wiring.md) to figure out how to wire a generated OKF bundle into you AI agent.
 
 `okf_bundle.new(title, description)` creates a bundle. Add directories and
 concepts through `root_directory`, request indexes with `generate_index()`,
 and call `write_new(path)` for a destination that does not already exist.
-All Markdown files are written through `sw_markdown`. Only the root index
+All Markdown files are written through `markdown`. Only the root index
 contains bundle metadata; nested indexes are ordinary Markdown.
 `add_directory(name, description)` optionally supplies a description displayed
 beside that directory's link in its parent index.
@@ -60,7 +60,7 @@ The front-matter block provides `append_scalar()`, `append_sequence()` and
 The Markdown renderer's usual front-matter nodes remain available; use the
 typed operations when YAML string and list types must be preserved.
 
-The module depends on `sw_markdown` and its Java bundle. Module loading,
+The module depends on `markdown` and its Java bundle. Module loading,
 MUnit execution, rendered YAML, and runtime behavior have not been verified.
 The writer assumes ordinary directories. Windows junctions and symbolic links
 are unsupported and are not detected; the caller must ensure none are present
