@@ -43,3 +43,9 @@ The `okf_generator` module includes:
 The Smallworld module markdown provides tools to read and write markdown files.   
 
 [Markdown](docs/markdown.md)
+
+## building the Java product
+
+Explains how to build and package the Java interop bundles that let Magik call the Azure Java SDKs.
+
+[Read the building the Java product documentation](docs/building-java.md)

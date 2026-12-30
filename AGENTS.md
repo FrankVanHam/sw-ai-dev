@@ -57,40 +57,6 @@ Use the applicable skill under `.github/skills/` for Magik development,
 conditions, MUnit, Java interop, reflection, data dictionaries, modules, or
 message translation.
 
-## Build and validation
-
-Java targets Java 17. The POMs use Smallworld local artifacts
-`sw.magik.local:commons` and `sw.magik.local:interop` version `5.3.6.1-80`.
-
-Markdown:
-
-```powershell
-mvn -f ai_dev_prd\modules\markdown\java\markdown\pom.xml clean install
-```
-
-MCP:
-
-```powershell
-mvn -f ai_dev_prd\modules\mcp\java\server\pom.xml clean verify
-```
-
-The MCP build must run from the parent POM so the engine builds before the
-interoperability bundle.
-
-For Magik changes:
-
-- Load the relevant product and module in a compatible Smallworld session.
-- Load and run the smallest relevant test module:
-  `markdown_test`, `mcp_test`, `okf_test`, or `okf_generator_test`.
-- Use `load.magik` only for this checkout's machine-specific live-session setup;
-  do not copy its absolute paths into source or tests.
-
-Passing Java tests do not validate live Smallworld module loading or Java-to-
-Magik interop.
-
-Close Smallworld sessions that use rebuilt Java bundles before replacing and
-reloading them.
-
 ## MCP constraints
 
 - MCP HTTP and TCP listeners bind to loopback only.

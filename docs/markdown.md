@@ -107,18 +107,3 @@ using node types, block order, heading levels 1 and 6, and literal text.
 They include UTF-8 text and input without a final newline, plus GitHub extension
 properties and parsing/rendering. File tests close streams before removing
 their temporary files, including on failure.
-
-
-# building the Java product
-- Install the exact java version required for the Smallworld product you are planning to support
-    - Update the maven.compiler.source and target accordingly
-- Make sure JAVA_HOME is set and java is executable for the prompt
-- Make sure Maven is installed. This product is created with maven 3.10.3 but other version should work too
-- Make sure mvn is executable from the prompt
-- Install the Smallworld interop java file in the local maven repository. As example:
-'''mvn install:install-file -Dfile=C:\Applications\Smallworld\5.3.6.1\electric_office\core\libs\com.gesmallworld.magik.interop-5.3.6.1-80.jar -DgroupId=sw.magik.local -DartifactId=interop -Dversion=5.3.6.1-80 -Dpackaging=jar'''
-- Install the Smallworld common java file in the local maven repository. As example:
-'''mvn install:install-file -Dfile=C:\Applications\Smallworld\5.3.6.1\electric_office\core\libs\com.gesmallworld.magik.commons-5.3.6.1-80.jar -DgroupId=sw.magik.local -DartifactId=commons -Dversion=5.3.6.1-80 -Dpackaging=jar'''
-- Keep the trailing `*` in the bundle plugin's `Import-Package` instruction so required Java package imports are also detected automatically.
-- Smallworld supplies `commons` and `interop` at runtime. Both use Maven's `provided` scope and are not copied into the product.
-- Run `mvn package` in `ai_dev_prd\modules\markdown\java\markdown` to build the JAR and copy it and the CommonMark and autolink runtime dependency JARs into `ai_dev_prd\libs`.

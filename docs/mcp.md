@@ -24,6 +24,22 @@ s.start()
 $
 ```
 
+## Connect VS Code
+
+Configure an HTTP server in VS Code's `.vscode/mcp.json` using the HTTP port
+printed by `port()`:
+
+```json
+{
+  "servers": {
+    "smallworld": {
+      "type": "http",
+      "url": "http://127.0.0.1:8765/mcp"
+    }
+  }
+}
+```
+
 ## Tools
 The MCP server exposes three tools that let developers work on Smallworld
 Magik directly in a running session:
@@ -102,50 +118,6 @@ and stops the Java receiver and deadline worker. Restart creates an isolated
 queue and a fresh token. Stop also does not cancel Magik code already dispatched;
 let that code finish before restarting if it could conflict with new operations.
 
-## Build and load
-
-Use Java 17 and Maven. The build requires the local Smallworld 5.3.6.1-80
-`sw.magik.local:commons` and `sw.magik.local:interop` Maven artifacts; see the
-[Markdown build instructions](markdown.md#building-the-java-product) for their
-installation. Use artifacts matching the target Smallworld installation and
-adjust the versions in the POM if necessary.
-
-From the repository root:
-
-```powershell
-mvn -f ai_dev_prd\modules\mcp\java\server\pom.xml clean verify
-```
-
-Build from the parent POM so Maven builds the engine before the interoperability
-bundle. The `package` phase copies both bundles to `ai_dev_prd\libs`:
-
-- `mcp-1.0-SNAPSHOT.jar` (`com.fvh.sw.mcp`) contains the Magik-facing Java
-  exemplar. This is the only bundle named in `requires_java`.
-- `mcp-engine-1.0-SNAPSHOT.jar` (`com.fvh.sw.mcp.engine`) exports the Java
-  server API and embeds the SDK, Jetty and their runtime dependencies. It has
-  no Magik activator, so the Magik class scan does not see the dependencies'
-  `module-info.class` descriptors.
-
-Deploy both bundles together. `copy-dependencies` places separate copies in
-`engine\target\dependency`, outside Smallworld's bundle scan. Do not deploy
-those copies to product `libs`: Smallworld tries to start standalone SLF4J,
-which requires the `osgi.serviceloader.processor` extender. Smallworld supplies
-`commons` and `interop` at runtime, so both use Maven's `provided` scope.
-
-Register the MUnit product using the installation's normal setup before loading
-`mcp`. The module declares dependencies on `munit_base` for
-`module_test_suite` and `munit_xml_base` for `xml_test_runner`; Module Manager
-loads them before the MCP module.
-
-Register the AI development product and load the module:
-
-```magik
-smallworld_product.add_product("C:\path\to\ai_dev_prd")
-$
-sw_module_manager.load_module(:mcp)
-$
-```
-
 ## Start and stop
 
 Retain the server instance so it can be stopped before unloading the module or
@@ -220,22 +192,6 @@ execution already in progress.
 After upgrading from the former selector-based executor model, restart
 Smallworld and load the rebuilt bundles and module in a fresh session; existing
 registry instances may still contain selector executors and the old slot layout.
-
-## Connect VS Code
-
-Configure an HTTP server in VS Code's `.vscode/mcp.json` using the HTTP port
-printed by `port()`:
-
-```json
-{
-  "servers": {
-    "smallworld": {
-      "type": "http",
-      "url": "http://127.0.0.1:8765/mcp"
-    }
-  }
-}
-```
 
 Start the Smallworld server first, then start the server connection in VS Code.
 See the [VS Code MCP configuration reference](https://code.visualstudio.com/docs/agents/reference/mcp-configuration).
