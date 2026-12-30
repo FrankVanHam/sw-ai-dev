@@ -167,7 +167,7 @@ end
    For this repository, the load command is:
 
    ```magik
-   sw_module_manager.load_module(:markdown_test)
+   sw_module_manager.load_module(:sw_markdown_test)
    ```
 
 4. Run the relevant test selection with the installation's established MUnit
@@ -183,13 +183,13 @@ end
 
 ## Repository examples and lessons
 
-- [Markdown test module](../../../ai_dev_prd/tests/modules/markdown_test/module.def):
+- [Markdown test module](../../../sw_markdown_prd/tests/modules/sw_markdown_test/module.def):
   separate test dependencies, `tests_modules`, and MUnit runner metadata.
-- [Markdown test source](../../../ai_dev_prd/tests/modules/markdown_test/source/md_markdown_test.magik):
+- [Markdown test source](../../../sw_markdown_prd/tests/modules/sw_markdown_test/source/md_markdown_test.magik):
   independent reader/writer tests and a structural round trip for heading
   levels 1 and 6, plain text, UTF-8 content, and input without a final newline.
 - The test module was moved out of the production modules tree into
-  `ai_dev_prd/tests/modules/markdown_test`; retain that separation for
+  `sw_markdown_prd/tests/modules/sw_markdown_test`; retain that separation for
   future tests.
 - When introduced, these Magik tests were statically checked without an
   observed MUnit run. Treat them as implementation examples; verify discovery

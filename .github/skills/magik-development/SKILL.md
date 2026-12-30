@@ -147,8 +147,11 @@ $
   supporting its compatibility contract. `restricted` classification is not
   access control; `_private` enforces private sends.
 - Parentheses are part of a method selector: `foo` and `foo()` are different.
-  Follow existing slot-like access conventions and use `?` for Boolean
-  predicates. Inspect the actual method definition before calling it.
+  Follow existing slot-like access conventions and use `?` for query methods
+  whose purpose is to report a Boolean fact. Do not use `?` for a command
+  merely because it returns a Boolean success result; name it for the action
+  it performs (for example, `acquire_lock()` rather than
+  `acquire_lock?()`). Inspect the actual method definition before calling it.
 - Standard indexed collections are normally one-based. `subseq(start,
   length)` takes a length, while `slice(start, end)` takes an end index.
   Guard boundaries and `_unset` before indexing or invoking methods.
@@ -183,7 +186,8 @@ $
   with an empty body and a documented contract. An unimplemented call raises
   `subclass_should_implement`.
 - Pair slot-like getters with their `name<<` setters. Use `?` for Boolean
-  results and `??` for Kleenean results. Filesystem queries and operations
+  query results and `??` for Kleenean query results, not for effectful
+  commands that report success as a Boolean. Filesystem queries and operations
   are not slot-like; their results may change independently of the receiver.
   A slow implementation alone does not justify adding parentheses.
 - `_optional` makes all following ordinary arguments optional; omitted

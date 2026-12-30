@@ -1,7 +1,8 @@
 # Project Knowledge Base (OKF Bundle)
 
 This repository uses one Open Knowledge Format (OKF) bundle under `.okf/` that serves as the authoritative source of sourcecode, domain rules, schemas, and architecture decisions.:
-- `.okf/magik-sources/` — Authoritative software products, modules, exemplars and methods.
+- `.okf/magik-sources/`    — Authoritative software products, modules, exemplars and methods.
+- `.okf/magik-conditions/` — Authoritative list of conditions, exceptions, and error codes. Use these to raise and handle errors and specific consistently across the product with generalising to the :error condition.
 
 
 ## How to use the OKF bundle
