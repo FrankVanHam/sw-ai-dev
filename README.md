@@ -16,7 +16,8 @@ The `mcp` module provides a local MCP server started from Magik.
 It provides some powerfull tools for the Smallworld developer that works with an AI agent:
 * run unit tests to validate test cases
 * load modules to validate correct syntax
-* remove exemplars to make sure new definitions of exemplars are reloaded.   
+* remove exemplars to make sure new definitions of exemplars are reloaded.
+* load arbitrairy magik code      
 
 [Read the MCP setup documentation](docs/mcp.md)
 

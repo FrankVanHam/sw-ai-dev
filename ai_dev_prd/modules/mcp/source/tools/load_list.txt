@@ -1,3 +1,4 @@
 mcp_remove_exemplar_tool
 mcp_load_product_tool
 mcp_run_tests_tool
+mcp_evaluate_magik_tool

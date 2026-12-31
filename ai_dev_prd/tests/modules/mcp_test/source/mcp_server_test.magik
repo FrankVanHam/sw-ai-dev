@@ -187,12 +187,118 @@ _endmethod
 $
 
 _pragma(classify_level=restricted, topic={mcp})
+_method mcp_server_test.test_evaluate_magik_output_and_log()
+	## Captures output of several chunks and logs the code, also when it fails.
+	_local variable << "FVH_MCP_FREE_EXPRESSION_LOG_DIR"
+	_local original_value << system.getenv(variable)
+	_local directory << system.pathname_down(
+		system.temp_directory_name, "mcp_evaluate_test", "logs")
+	system.putenv(variable, directory)
+	_local log_file << mcp_evaluate_magik_tool.log_file_name
+	_protect
+		_if system.file_exists?(log_file)
+		_then
+			system.unlink(log_file)
+		_endif
+
+		_local code <<
+			"_block" + %newline +
+			"	write('first chunk')" + %newline +
+			"_endblock" + %newline +
+			"$" + %newline +
+			"write('second chunk')" + %newline +
+			"$" + %newline
+		_local result << mcp_evaluate_magik_tool.execute(
+			hash_table.new_with(:code, code))
+		_self.assert_not_unset(result.index_of_seq("first chunk"))
+		_self.assert_not_unset(result.index_of_seq("second chunk"))
+
+		_local rejected? << _false
+		_try
+			mcp_evaluate_magik_tool.execute(hash_table.new_with(
+				:code, "condition.raise(:error, :string, 'mcp evaluate failure')"))
+		_when error
+			rejected? << _true
+		_endtry
+		_self.assert_true(rejected?)
+
+		_local log << magik_text.new().load_file(log_file).write_string
+		_self.assert_not_unset(log.index_of_seq("second chunk"))
+		_self.assert_not_unset(log.index_of_seq("mcp evaluate failure"))
+	_protection
+		system.putenv(variable, original_value.default(""))
+		_if system.file_exists?(log_file)
+		_then
+			system.unlink(log_file)
+		_endif
+	_endprotect
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+_method mcp_server_test.test_load_product_directory_fallback()
+	## Uses the directory only when the registry lacks the product, and checks its name.
+	_local existing_product << smallworld_product.product(:ai_dev_prd)
+	_local requested << rope.new()
+	_protect
+		stub_method_helper.replace_method(
+			smallworld_product,
+			:|product()|,
+			_proc(name, _optional types)
+				_return _unset
+			_endproc)
+		stub_method_helper.replace_method(
+			smallworld_product,
+			:|add_product()|,
+			_proc(product_or_path_name, _optional object, parent, qualifiers)
+				_import requested, existing_product
+				requested.add_last(product_or_path_name)
+				_if product_or_path_name.is_kind_of?(symbol)
+				_then
+					condition.raise(:sw_product_not_found, :name, product_or_path_name)
+				_endif
+				_return existing_product
+			_endproc)
+
+		mcp_load_product_tool.execute(hash_table.new_with(
+			:product_name, "ai_dev_prd",
+			:product_directory, "mcp_test_directory"))
+		_self.assert_equals(2, requested.size)
+		_self.assert_equals("mcp_test_directory", requested[2])
+
+		_local wrong_name_rejected? << _false
+		_try
+			mcp_load_product_tool.execute(hash_table.new_with(
+				:product_name, "mcp_other_product",
+				:product_directory, "mcp_test_directory"))
+		_when sw_product_wrong_definition_file
+			wrong_name_rejected? << _true
+		_endtry
+		_self.assert_true(wrong_name_rejected?)
+
+		_local missing_rejected? << _false
+		_try
+			mcp_load_product_tool.execute(hash_table.new_with(
+				:product_name, "mcp_other_product"))
+		_when sw_product_not_found
+			missing_rejected? << _true
+		_endtry
+		_self.assert_true(missing_rejected?)
+	_protection
+		stub_method_helper.restore_stubbed_method(smallworld_product, :|add_product()|)
+		stub_method_helper.restore_stubbed_method(smallworld_product, :|product()|)
+	_endprotect
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={mcp})
 _method mcp_server_test.test_builtin_self_registration()
 	## Checks that loading each built-in file registered its own executor.
 	_for executor _over {
 		mcp_remove_exemplar_tool,
 		mcp_load_product_tool,
-		mcp_run_tests_tool}.elements()
+		mcp_run_tests_tool,
+		mcp_evaluate_magik_tool}.elements()
 	_loop
 		_local definition << executor.definition()
 		_local registered << mcp_tool_registry.tool(definition.id)

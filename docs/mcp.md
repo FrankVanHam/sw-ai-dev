@@ -41,13 +41,15 @@ printed by `port()`:
 ```
 
 ## Tools
-The MCP server exposes three tools that let developers work on Smallworld
+The MCP server exposes four tools that let developers work on Smallworld
 Magik directly in a running session:
 
 ### magik_load_product_or_modules
 `magik_load_product_or_modules` Load or reloads product and modules. If the product 
-is not loaded yet it will attempt to load the product with smallworld_product.add_product() so that means
-that the product needs to be registered in the `smallworld_registry` to be found.
+is not loaded yet it first attempts to add it by name from the Magik (Smallworld)
+registry. If the registry does not provide it, the product is added from the
+optional `product_directory` argument, whose `product.def` must define
+`product_name`. The directory is ignored for products that are already loaded.
 Any errors will be report to the VS Code so it can iterate on the Magik code until 
 it loads correctly.
 
@@ -57,7 +59,23 @@ when the agent makes a patch adding a slot to an exemplar and it required a rede
 
 ### magik_run_unit_tests
 `magik_run_unit_tests` loads and executesan MUnit test module and returns its 
-XML report.
+XML report. It accepts the same optional `product_directory` argument as
+`magik_load_product_or_modules`.
+
+### magik_evaluate
+`magik_evaluate` executes the Magik source in its `code` argument and returns
+what the code writes to `!output!`. Separate top-level chunks with a line
+containing only `$`; each chunk is run with `magik_text.unsafe_evaluate()` and
+starts in the `user` package. Wrap multiple statements in
+`_block ... _endblock`.
+
+Every request is appended, with a timestamp, to `mcp_free_expression.log`
+before it is executed. The file is written to the directory named by the
+`FVH_MCP_FREE_EXPRESSION_LOG_DIR` environment variable, or to the Smallworld
+temporary directory if that is not set. Do not put secrets in the code.
+
+This tool allows arbitrary code execution in the session, and the HTTP
+endpoint does not authenticate callers (see [Security](#security)).
 
 Together, these tools let MCP-capable development agents update structural definitions, activate source
 changes, and verify behavior without leaving the live Smallworld environment.
@@ -147,6 +165,7 @@ The built-in MCP tools are:
 - `magik_remove_exemplar`
 - `magik_load_product_or_modules`
 - `magik_run_unit_tests`
+- `magik_evaluate`
 
 Use `magik_mcp_server.register_tool(tool)` and
 `magik_mcp_server.remove_tool(tool_id)` to change the active registry. The Java

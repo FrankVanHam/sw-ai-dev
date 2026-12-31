@@ -16,7 +16,10 @@ _method mcp_load_product_tool.definition()
 			:properties, hash_table.new_with(
 				:product_name, hash_table.new_with(
 					:type, "string",
-					:description, "Smallworld product name resolvable by the installation, not a source file path"),
+					:description, "Smallworld product name as defined in its product.def, not a path"),
+				:product_directory, hash_table.new_with(
+					:type, "string",
+					:description, "Optional directory containing product.def; used only if the product is not yet loaded and is not found in the Magik registry"),
 				:module_names, hash_table.new_with(
 					:type, "array",
 					:description, "Optional module names to load or reload; omit to only register or reinitialise the product",
@@ -26,7 +29,9 @@ _method mcp_load_product_tool.definition()
 		"load_product_or_modules",
 		"magik_load_product_or_modules",
 		"Use after editing product/module definitions or Magik source to load changes into the live Smallworld session. " +
-		"Registers product_name if needed, otherwise reinitialises its module definitions. " +
+		"If product_name is not loaded yet, adds it from the Magik (Smallworld) registry, " +
+		"or from product_directory when the registry does not provide it. " +
+		"If already loaded, reinitialises its module definitions and ignores product_directory. " +
 		"For each optional module_names entry, loads a missing module or reloads a loaded module and its direct prerequisites. " +
 		"Omitting module_names only registers or reinitialises the product. " +
 		"Executes module code and changes session state; does not edit source files. " +
@@ -40,6 +45,7 @@ $
 _pragma(classify_level=restricted, topic={mcp})
 _method mcp_load_product_tool.execute(arguments)
 	## Loads ARGUMENTS[:product_name] and optional :module_names, returning a confirmation.
+	## Optional :product_directory is the fallback location of an unregistered product.
 	_local product_name << arguments[:product_name]
 	_if product_name _is _unset _orif product_name.empty?
 	_then
@@ -50,7 +56,17 @@ _method mcp_load_product_tool.execute(arguments)
 	_local product << smallworld_product.product(product_symbol)
 	_if product _is _unset
 	_then
-		product << smallworld_product.add_product(product_symbol)
+		_try 
+			smallworld_product.add_product(product_symbol)
+		_when sw_product_not_found, sw_layered_products_not_found
+			# Not registered: use the directory instead.
+			_local dir << arguments[:product_directory]
+			_if dir _is _unset _orif dir.empty?
+			_then
+				condition.raise(:error, :string, "product_directory is required when product is not registered")
+			_endif
+			smallworld_product.add_product(dir)
+		_endtry
 	_else
 		product.reinitialise()
 	_endif
@@ -70,6 +86,35 @@ _method mcp_load_product_tool.execute(arguments)
 		_local module_string << module_names.join_as_strings(", ")
 		_return write_string("Loaded modules for product ", product_symbol, ": ", module_string)
 	_endif
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+_private _method mcp_load_product_tool.add_product(product_symbol, directory)
+	# Adds a product from the registry, falling back to DIRECTORY if given.
+	_if directory _is _unset _orif directory.empty?
+	_then
+		_return smallworld_product.add_product(product_symbol)
+	_endif
+
+	_try
+		_return smallworld_product.add_product(product_symbol)
+	_when sw_product_not_found, sw_layered_products_not_found
+		# Not registered: use the directory instead.
+	_endtry
+
+	_local product << smallworld_product.add_product(directory)
+	_if product _is _unset
+	_then
+		condition.raise(:sw_product_not_found, :name, product_symbol)
+	_elif product.name _isnt product_symbol
+	_then
+		condition.raise(
+			:sw_product_wrong_definition_file,
+			:directory, directory,
+			:name, product.name)
+	_endif
+	_return product
 _endmethod
 $
 

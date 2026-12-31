@@ -1,0 +1,100 @@
+#% text_encoding = iso8859_1
+_package user
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+## Executes free-form Magik code for MCP clients, logging every request.
+def_slotted_exemplar(:mcp_evaluate_magik_tool, {})
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+_method mcp_evaluate_magik_tool.definition()
+	## Returns the tool metadata with _self as its executor.
+	_local schema << json_encoder.new().generate_string(
+		hash_table.new_with(
+			:type, "object",
+			:properties, hash_table.new_with(
+				:code, hash_table.new_with(
+					:type, "string",
+					:description, "Magik source code to execute. Wrap multiple statements in _block ... _endblock; separate top-level chunks with a line containing only $")),
+			:required, {"code"}))
+	_return magik_mcp_tool.new(
+		"evaluate_magik",
+		"magik_evaluate",
+		"Use to execute arbitrary Magik code in the live Smallworld session, for example to inspect objects or try out behaviour. " +
+		"Returns only what the code writes to !output!, so use write() or print() to see values. " +
+		"Each chunk starts in the user package. " +
+		"The code can change session state and data; changes are not undone. " +
+		"Every request is appended to a log file for later analysis, so do not include secrets. " +
+		"A timeout does not cancel running code. " +
+		"Failures return a condition report and traceback.",
+		schema,
+		600,
+		_self)
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+_method mcp_evaluate_magik_tool.execute(arguments)
+	## Logs and executes ARGUMENTS[:code], returning the text written to !output!.
+	_local code << arguments[:code]
+	_if code _is _unset _orif code.empty?
+	_then
+		condition.raise(:error, :string, "code is required")
+	_endif
+
+	# Log first so that failing or hanging code is recorded too.
+	_self.log_code(code)
+
+	_local output << internal_text_output_stream.new()
+	_local input << internal_text_input_stream.new(code)
+	_block
+		_dynamic !output! << output
+		_dynamic !current_package! << package(:user)
+		# A cached procedure result would stop a repeated request from running again.
+		_dynamic !ignore_evaluated_proc_cache?! << _true
+		_dynamic !global_auto_declare?! << _true
+		_loop
+			_if _not input.more_to_get?
+			_then
+				_leave
+			_endif
+			_local chunk << magik_text.new_from_input(input)
+			_if chunk.anything_to_evaluate?
+			_then
+				chunk.unsafe_evaluate()
+			_endif
+		_endloop
+	_endblock
+	_return output.string
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+_method mcp_evaluate_magik_tool.log_file_name
+	## The log file, in FVH_MCP_FREE_EXPRESSION_LOG_DIR or else the temp directory.
+	_local directory << system.getenv("FVH_MCP_FREE_EXPRESSION_LOG_DIR")
+	_if directory _is _unset _orif directory.empty?
+	_then
+		directory << system.temp_directory_name
+	_endif
+	_return system.create_temp_file("mcp_free_expression.log", directory)
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+_private _method mcp_evaluate_magik_tool.log_code(code)
+	# Appends a timestamped copy of CODE to the log file.
+	_local file_name << _self.log_file_name
+	system.mkdir_tree(system.pathname_up(file_name))
+	_local stream << external_text_output_stream.new_appending(file_name, :utf8)
+	_protect
+		stream.write("----- ", date_time.now(), " -----", %newline, code, %newline)
+	_protection
+		stream.close()
+	_endprotect
+_endmethod
+$
+
+mcp_tool_registry.register(mcp_evaluate_magik_tool.definition(), _true)
+$
