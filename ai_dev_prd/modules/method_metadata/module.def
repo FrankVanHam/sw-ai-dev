@@ -1,0 +1,9 @@
+method_metadata 1
+
+description
+	Collects application exemplar and method metadata.
+end
+
+requires
+	method_finder
+end

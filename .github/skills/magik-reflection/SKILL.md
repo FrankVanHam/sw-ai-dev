@@ -122,6 +122,14 @@ without changing the session-wide stream, bind `sw:!output!` dynamically to an
   as `method_at(selector)`. Local methods are not the same as inherited or
   effectively callable methods; choose a different, verified API when those
   are required.
+- In the inspected release, `define_method_target.elements()` is used by
+  `object.apropos()` to enumerate the receiver's method table, and
+  `local_methods()` filters those entries by `method.owner`. In a running 5.3
+  image, a single-parent fixture yielded an inherited method and only the
+  child definition of an overridden method. This does not establish behavior
+  for multiple-inheritance conflicts; verify those in the target runtime.
+  `method.owner.meta_at(:exemplar_global)` can identify the defining global
+  but may be `_unset`.
 - A method entry supplies `name`, `private?`, `owner`, and `value` in the
   inspected implementation. `shared_variable?` and `shared_constant?` allow
   inventories of callable methods to exclude shared-variable and constant

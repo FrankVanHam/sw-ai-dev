@@ -117,14 +117,14 @@ $
 _pragma(classify_level=restricted, topic={okf, methods})
 _private _method okf_method_generator.exemplar_groups()
 	# Collects the exemplar groups used to construct the bundle.
-	_return .collector.int!exemplar_groups()
+	_return .collector.exemplar_groups()
 _endmethod
 $
 
 _pragma(classify_level=restricted, topic={okf, methods})
 _iter _method okf_method_generator.int!application_exemplars()
 	# Forwards exemplar discovery to the collector.
-	_for exemplar, global _over .collector.int!application_exemplars()
+	_for exemplar, global _over .collector.application_exemplars()
 	_loop
 		_loopbody(exemplar, global)
 	_endloop
@@ -134,14 +134,14 @@ $
 _pragma(classify_level=restricted, topic={okf, methods})
 _method okf_method_generator.int!local_methods(exemplar)
 	# Forwards local method discovery to the collector.
-	_return .collector.int!local_methods(exemplar)
+	_return .collector.local_methods(exemplar)
 _endmethod
 $
 
 _pragma(classify_level=restricted, topic={okf, methods})
 _method okf_method_generator.int!method_record(method_object, class_name, exemplar_module)
 	# Forwards method metadata collection to the collector.
-	_return .collector.int!method_record(method_object, class_name, exemplar_module)
+	_return .collector.method_record(method_object, class_name, exemplar_module)
 _endmethod
 $
 
@@ -156,7 +156,7 @@ $
 _pragma(classify_level=restricted, topic={okf, methods})
 _method okf_method_generator.int!method_arguments(method_object)
 	# Forwards argument formatting to the collector.
-	_return .collector.int!method_arguments(method_object)
+	_return .collector.method_arguments(method_object)
 _endmethod
 $
 
@@ -325,14 +325,8 @@ $
 
 _pragma(classify_level=restricted, topic={okf, methods})
 _private _method okf_method_generator.get_class_public_comments(class_name)
-	# Returns the class comment, or _unset when the method finder reports a user_error.
-	_local class_comment
-	_try
-		class_comment << sw:method_finder.get_class_public_comments(class_name)
-	_when user_error
-		class_comment << _unset
-	_endtry
-	_return class_comment
+	# Returns the available class comment through the shared collector.
+	_return .collector.class_public_comments(class_name)
 _endmethod
 $
 

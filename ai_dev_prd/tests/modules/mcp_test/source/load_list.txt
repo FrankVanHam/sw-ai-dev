@@ -1,1 +1,2 @@
 mcp_server_test
+mcp_class_browser_test

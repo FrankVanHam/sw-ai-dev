@@ -41,7 +41,7 @@ printed by `port()`:
 ```
 
 ## Tools
-The MCP server exposes four tools that let developers work on Smallworld
+The MCP server exposes five tools that let developers work on Smallworld
 Magik directly in a running session:
 
 ### magik_load_product_or_modules
@@ -71,6 +71,39 @@ starts in the `user` package. Wrap multiple statements in
 
 This tool allows arbitrary code execution in the session, and the HTTP
 endpoint does not authenticate callers (see [Security](#security)).
+
+### magik_class_browser
+
+`magik_class_browser` searches loaded, discoverable exemplars and their
+methods. Its optional arguments are:
+
+| Argument | Default | Meaning |
+|---|---|---|
+| `exemplar_name` | `"*"` | Case-insensitive full-name glob. Use `package:exemplar` to match a qualified name, or an unqualified exemplar name. |
+| `method_name` | `"*"` | Case-insensitive full-selector glob, including punctuation such as `()`. |
+| `local_only` | `true` | If false, include effective inherited methods, excluding overridden ancestor definitions. |
+| `include_comments` | `false` | Include available public exemplar and method comments. |
+| `max_results` | `100` | Maximum number of matching methods, from 1 to 1000. |
+
+Globs support `*` and `?`; other characters are literal. The result is a JSON
+object with `methods` and `truncated` fields. Each method includes `exemplar`,
+`method`, `defined_on`, `module`, `private`, `classification`, and `arguments`.
+When comments are requested, records also include `exemplar_comment` and
+`comment`. Unavailable text metadata is empty; an unknown defining exemplar is
+`null`, and an unmappable module is `unmapped`. Comments obtained from the
+method finder can be unavailable, and method-comment line breaks are flattened.
+Without comments, classification comes from runtime metadata only; with
+comments enabled, the collector can also consult the method finder.
+
+The limit applies to methods, not exemplars. `truncated` is true only when an
+additional match was found. Results follow runtime discovery order, which is
+not stable; there is no paging. Narrow patterns are recommended: finding no
+matches or establishing that a result is complete can still scan the loaded
+image, and comment lookups may be slow. A timeout does not cancel a running
+search. Discovery traverses the `sw` package and its children and deduplicates
+exemplar aliases, so anonymous, unloaded, unreachable, and alternative alias
+names may be absent. Generated/internal prefixes and shared variables and
+constants are excluded, as in the OKF method generator.
 
 Together, these tools let MCP-capable development agents update structural definitions, activate source
 changes, and verify behavior without leaving the live Smallworld environment.
@@ -161,6 +194,7 @@ The built-in MCP tools are:
 - `magik_load_product_or_modules`
 - `magik_run_unit_tests`
 - `magik_evaluate`
+- `magik_class_browser`
 
 Use `magik_mcp_server.register_tool(tool)` and
 `magik_mcp_server.remove_tool(tool_id)` to change the active registry. The Java

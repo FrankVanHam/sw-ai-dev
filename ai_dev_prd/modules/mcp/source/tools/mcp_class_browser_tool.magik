@@ -1,0 +1,210 @@
+#% text_encoding = iso8859_1
+_package user
+$
+
+_pragma(classify_level=restricted, topic={mcp, methods})
+## Searches the running application's exemplars and methods for MCP clients.
+def_slotted_exemplar(:mcp_class_browser_tool, {})
+$
+
+_pragma(classify_level=restricted, topic={mcp, methods})
+_method mcp_class_browser_tool.definition()
+	## Returns the tool metadata with _self as its executor.
+	_local schema << json_encoder.new().generate_string(
+		hash_table.new_with(
+			:type, "object",
+			:properties, hash_table.new_with(
+				:exemplar_name, hash_table.new_with(
+					:type, "string", :default, "*",
+					:description, "Case-insensitive glob for an exemplar, optionally package-qualified"),
+				:method_name, hash_table.new_with(
+					:type, "string", :default, "*",
+					:description, "Case-insensitive glob for a complete method selector"),
+				:local_only, hash_table.new_with(
+					:type, "boolean", :default, _true,
+					:description, "Only methods defined on the matching exemplar"),
+				:include_comments, hash_table.new_with(
+					:type, "boolean", :default, _false,
+					:description, "Include available public class and method comments"),
+				:max_results, hash_table.new_with(
+					:type, "integer", :default, 100, :minimum, 1, :maximum, 1000,
+					:description, "Maximum number of matching methods"))))
+	_return magik_mcp_tool.new(
+		"class_browser",
+		"magik_class_browser",
+		"Search loaded application exemplars and methods using case-insensitive * and ? globs. " +
+		"Returns JSON method metadata, optionally including public comments. " +
+		"local_only=false includes effective inherited methods. Results are limited and " +
+		"truncated indicates whether more matches exist. Only loaded, discoverable exemplars are searched.",
+		schema, 120, _self)
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={mcp, methods})
+_method mcp_class_browser_tool.execute(arguments)
+	## Searches using ARGUMENTS and returns JSON-compatible method records.
+	_local options << _self.search_options(arguments)
+	_local collector << okf_method_collector.new()
+	_local results << rope.new()
+	_for exemplar, global _over collector.application_exemplars()
+	_loop
+		_local class_name << write_string(global.package.name, ":", global.key)
+		_local match_name << global.key.as_charvec()
+		_if options[:qualified?]
+		_then
+			match_name << class_name
+		_endif
+		_if options[:exemplar_pattern].matches?(match_name.uppercase) _andif
+		    _self.collect_methods(exemplar, class_name, collector, options, results)
+		_then
+			_return _self.result(results, _true)
+		_endif
+	_endloop
+	_return _self.result(results, _false)
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={mcp, methods})
+_private _method mcp_class_browser_tool.search_options(arguments)
+	# Applies defaults and compiles the validated search patterns.
+	_local options << hash_table.new_with(
+		:exemplar_name, arguments[:exemplar_name].default("*"),
+		:method_name, arguments[:method_name].default("*"),
+		:local_only, arguments[:local_only].default(_true),
+		:include_comments, arguments[:include_comments].default(_false),
+		:max_results, arguments[:max_results].default(100))
+	_self.validate_options(options)
+	options[:qualified?] << options[:exemplar_name].index_of(%:) _isnt _unset
+	options[:exemplar_pattern] << _self.glob_pattern(options[:exemplar_name])
+	options[:method_pattern] << _self.glob_pattern(options[:method_name])
+	_return options
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={mcp, methods})
+_private _method mcp_class_browser_tool.validate_options(options)
+	# Rejects invalid search inputs before traversing the application.
+	_local exemplar_name << options[:exemplar_name]
+	_local method_name << options[:method_name]
+	_local local_only? << options[:local_only]
+	_local include_comments? << options[:include_comments]
+	_local max_results << options[:max_results]
+	_if _not exemplar_name.is_kind_of?(char16_vector) _orif exemplar_name.empty?
+	_then
+		condition.raise(:parameter_invalid_value, :name, "exemplar_name", :value, exemplar_name)
+	_endif
+	_if _not method_name.is_kind_of?(char16_vector) _orif method_name.empty?
+	_then
+		condition.raise(:parameter_invalid_value, :name, "method_name", :value, method_name)
+	_endif
+	_if local_only? _isnt _true _andif local_only? _isnt _false
+	_then
+		condition.raise(:parameter_invalid_value, :name, "local_only", :value, local_only?)
+	_endif
+	_if include_comments? _isnt _true _andif include_comments? _isnt _false
+	_then
+		condition.raise(:parameter_invalid_value, :name, "include_comments", :value, include_comments?)
+	_endif
+	_if _not max_results.is_kind_of?(integer) _orif max_results < 1 _orif max_results > 1000
+	_then
+		condition.raise(:parameter_invalid_value, :name, "max_results", :value, max_results)
+	_endif
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={mcp, methods})
+_private _method mcp_class_browser_tool.collect_methods(exemplar, class_name, collector, options, results)
+	# Adds matching methods and reports whether an additional match exists.
+	_local class_comment << _unset
+	_local class_comment_loaded? << _false
+	_for method_object _over collector.methods(exemplar, options[:local_only])
+	_loop
+		_if _not options[:method_pattern].matches?(method_object.name.as_charvec().uppercase)
+		_then
+			_continue
+		_endif
+		_if results.size = options[:max_results]
+		_then
+			_return _true
+		_endif
+		_local record << _self.method_record(collector, method_object, class_name, options[:include_comments])
+		_if options[:include_comments]
+		_then
+			_if _not class_comment_loaded?
+			_then
+				class_comment << collector.class_public_comments(class_name)
+				class_comment_loaded? << _true
+			_endif
+			record[:exemplar_comment] << class_comment
+		_endif
+		results.add_last(record)
+	_endloop
+	_return _false
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={mcp, methods})
+_private _method mcp_class_browser_tool.method_record(collector, method_object, class_name, include_comments?)
+	# Builds one JSON-compatible method record.
+	_local owner << method_object.owner
+	_local owner_global << owner.meta_at(:exemplar_global)
+	_local owner_name << _unset
+	_if owner_global _isnt _unset
+	_then
+		owner_name << write_string(owner_global.package.name, ":", owner_global.key)
+	_endif
+	_local location << collector.metadata_location(owner)
+	_local metadata << collector.method_record(
+		method_object, owner_name.default(class_name), location[2], include_comments?)
+	_local record << hash_table.new_with(
+		:exemplar, class_name,
+		:method, metadata[:name],
+		:defined_on, owner_name,
+		:module, metadata[:module],
+		:private, metadata[:private?],
+		:classification, metadata[:classification],
+		:arguments, metadata[:arguments])
+	_if include_comments?
+	_then
+		record[:comment] << metadata[:comment]
+	_endif
+	_return record
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={mcp, methods})
+_private _method mcp_class_browser_tool.result(results, truncated?)
+	# Converts the bounded result list to an encodable JSON structure.
+	_return hash_table.new_with(
+		:methods, results.as_simple_vector(),
+		:truncated, truncated?)
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={mcp, methods})
+_private _method mcp_class_browser_tool.glob_pattern(glob)
+	# Quotes regexp metacharacters, leaving only glob wildcards active.
+	_local regex << internal_text_output_stream.new()
+	_local special << ".\+()[]{}^$|"
+	_for character _over glob.uppercase.fast_elements()
+	_loop
+		_if character _is %*
+		_then
+			regex.write(".*")
+		_elif character _is %?
+		_then
+			regex.write(".")
+		_else
+			_if special.index_of(character) _isnt _unset
+			_then
+				regex.write(%\)
+			_endif
+			regex.write(character)
+		_endif
+	_endloop
+	_return sw_regexp.new(regex.string)
+_endmethod
+$
+
+mcp_tool_registry.register(mcp_class_browser_tool.definition(), _true)
+$

@@ -1,0 +1,133 @@
+#% text_encoding = iso8859_1
+_package user
+$
+
+_pragma(classify_level=restricted, topic={mcp, methods})
+## Supplies inherited and overridden methods for browser tests.
+def_slotted_exemplar(:mcp_browser_parent, {})
+$
+
+_pragma(classify_level=restricted, topic={mcp, methods})
+_method mcp_browser_parent.browser_inherited()
+	## Supplies a documented inherited method.
+	_return _unset
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={mcp, methods})
+_method mcp_browser_parent.browser_override()
+	## Supplies an overridden method.
+	_return _unset
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={mcp, methods})
+## Supplies local methods for browser tests.
+def_slotted_exemplar(:mcp_browser_child, {}, :mcp_browser_parent)
+$
+
+_pragma(classify_level=restricted, topic={mcp, methods})
+_method mcp_browser_child.browser_override()
+	## Overrides the inherited fixture method.
+	_return _unset
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={mcp, methods})
+_private _method mcp_browser_child.browser_private()
+	# Supplies a private local method.
+	_return _unset
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={mcp, methods})
+## Tests MCP class-browser discovery and response behavior.
+def_slotted_exemplar(:mcp_class_browser_test, {}, :test_case)
+$
+
+_pragma(classify_level=restricted, topic={mcp, methods})
+_method mcp_class_browser_test.test_local_wildcards_and_json()
+	## Matches selectors case-insensitively and encodes the result as JSON.
+	_local result << mcp_class_browser_tool.execute(hash_table.new_with(
+		:exemplar_name, "USER:MCP_BROWSER_CH?LD",
+		:method_name, "BROWSER_PRIVATE()"))
+	_local decoded << json_decoder.new().parse_string(json_encoder.new().generate_string(result))
+	_self.assert_false(decoded[:truncated])
+	_self.assert_equals(1, decoded[:methods].size)
+	_local method_record << decoded[:methods][1]
+	_self.assert_equals("user:mcp_browser_child", method_record[:exemplar])
+	_self.assert_equals("browser_private()", method_record[:method])
+	_self.assert_equals("user:mcp_browser_child", method_record[:defined_on])
+	_self.assert_true(method_record[:private])
+	_self.assert_false(method_record.includes_key?(:comment))
+	_self.assert_false(method_record.includes_key?(:exemplar_comment))
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={mcp, methods})
+_method mcp_class_browser_test.test_inherited_and_overridden_methods()
+	## Returns inherited effective methods only when requested.
+	_local args << hash_table.new_with(
+		:exemplar_name, "mcp_browser_child",
+		:method_name, "browser_inherited()")
+	_local local_result << mcp_class_browser_tool.execute(args)
+	_self.assert_equals(0, local_result[:methods].size)
+	args[:local_only] << _false
+	_local inherited_result << mcp_class_browser_tool.execute(args)
+	_self.assert_equals(1, inherited_result[:methods].size)
+	_self.assert_equals("user:mcp_browser_parent",
+		inherited_result[:methods][1][:defined_on])
+	args[:method_name] << "browser_override()"
+	_local overridden_result << mcp_class_browser_tool.execute(args)
+	_self.assert_equals(1, overridden_result[:methods].size)
+	_self.assert_equals("user:mcp_browser_child",
+		overridden_result[:methods][1][:defined_on])
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={mcp, methods})
+_method mcp_class_browser_test.test_limit_and_comments()
+	## Limits matching methods and includes comment fields only when requested.
+	_local result << mcp_class_browser_tool.execute(hash_table.new_with(
+		:exemplar_name, "mcp_browser_child",
+		:method_name, "browser_*",
+		:include_comments, _true,
+		:max_results, 1))
+	_self.assert_true(result[:truncated])
+	_self.assert_equals(1, result[:methods].size)
+	_self.assert_true(result[:methods][1].includes_key?(:comment))
+	_self.assert_true(result[:methods][1].includes_key?(:exemplar_comment))
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={mcp, methods})
+_method mcp_class_browser_test.test_public_comments()
+	## Retrieves the public comments for a known class and method.
+	_local result << mcp_class_browser_tool.execute(hash_table.new_with(
+		:exemplar_name, "mcp_class_browser_tool",
+		:method_name, "definition()",
+		:include_comments, _true))
+	_self.assert_equals(1, result[:methods].size)
+	_local record << result[:methods][1]
+	_self.assert_not_unset(record[:exemplar_comment].index_of_seq(
+		"Searches the running application's exemplars"))
+	_self.assert_not_unset(record[:comment].index_of_seq(
+		"Returns the tool metadata"))
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={mcp, methods})
+_method mcp_class_browser_test.test_invalid_limit()
+	## Rejects limits outside the supported range.
+	_for limit _over {0, 1001, "1"}.elements()
+	_loop
+		_local rejected? << _false
+		_try
+			mcp_class_browser_tool.execute(hash_table.new_with(:max_results, limit))
+		_when error
+			rejected? << _true
+		_endtry
+		_self.assert_true(rejected?)
+	_endloop
+_endmethod
+$

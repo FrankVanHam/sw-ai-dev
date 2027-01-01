@@ -3,7 +3,7 @@ _package user
 $
 
 _pragma(classify_level=restricted, topic={okf, methods})
-## Collects application exemplar and method metadata for OKF generation.
+## Collects application exemplar and method metadata for development tools.
 def_slotted_exemplar(:okf_method_collector, {{:product_filter, _unset}})
 $
 
@@ -72,10 +72,10 @@ _endmethod
 $
 
 _pragma(classify_level=restricted, topic={okf, methods})
-_method okf_method_collector.int!exemplar_groups()
+_method okf_method_collector.exemplar_groups()
 	## Collects locally defined methods into product/module/exemplar groups.
 	_local groups << rope.new()
-	_for exemplar, class_global _over _self.int!application_exemplars()
+	_for exemplar, class_global _over _self.application_exemplars()
 	_loop
 		_local class_name << write_string(class_global.package.name, ":", class_global.key)
 		_local target << exemplar.define_method_target
@@ -95,10 +95,10 @@ _method okf_method_collector.int!exemplar_groups()
 		group[:module] << location[2]
 		group[:source_module] << target.source_module
 		group[:methods] << rope.new()
-		_for method_object _over _self.int!local_methods(exemplar).elements()
+		_for method_object _over _self.local_methods(exemplar).elements()
 		_loop
 			group[:methods].add_last(
-				_self.int!method_record(method_object, class_name, location[2]))
+				_self.method_record(method_object, class_name, location[2]))
 		_endloop
 		groups.add_last(group)
 	_endloop
@@ -107,8 +107,8 @@ _endmethod
 $
 
 _pragma(classify_level=restricted, topic={okf, methods})
-_iter _method okf_method_collector.int!application_exemplars()
-	# Iterates over each exemplar and its defining package global.
+_iter _method okf_method_collector.application_exemplars()
+	## Iterates over each exemplar and its defining package global.
 	_for exemplar, global _over _self.collect_package_exemplars(sw:package(:sw), hash_table.new(),
 		hash_table.new(), rope.new())
 	_loop 
@@ -147,11 +147,27 @@ _endmethod
 $
 
 _pragma(classify_level=restricted, topic={okf, methods})
-_method okf_method_collector.int!local_methods(exemplar)
-	# Returns locally defined methods, excluding generated and shared values.
+_method okf_method_collector.local_methods(exemplar)
+	## Returns locally defined methods, excluding generated and shared values.
 	_local methods << rope.new()
-	_for method_object _over exemplar.define_method_target.local_methods(_true)
+	_for method_object _over _self.methods(exemplar, _true)
 	_loop
+		methods.add_last(method_object)
+	_endloop
+	_return methods
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, methods})
+_iter _method okf_method_collector.methods(exemplar, local_only?)
+	## Iterates effective or local methods without materialising the inventory.
+	_local target << exemplar.define_method_target
+	_for method_object _over target.elements()
+	_loop
+		_if local_only? _andif method_object.owner _isnt target
+		_then
+			_continue
+		_endif
 		_local name << method_object.name
 		_if (name.size > 0 _andif name[1] _is %$) _orif
 		    name.index_of_seq("queued_work!") = 1
@@ -161,16 +177,19 @@ _method okf_method_collector.int!local_methods(exemplar)
 		_if method_object.shared_variable?.not _andif
 		    method_object.shared_constant?.not
 		_then
-			methods.add_last(method_object)
+			_loopbody(method_object)
 		_endif
 	_endloop
-	_return methods
 _endmethod
 $
 
 _pragma(classify_level=restricted, topic={okf, methods})
-_method okf_method_collector.int!method_record(method_object, class_name, exemplar_module)
-	# Extracts the method metadata used to populate the generated index.
+_method okf_method_collector.method_record(method_object, class_name, exemplar_module, _optional include_comments?)
+	## Extracts the method metadata used to populate the generated index.
+	_if include_comments? _is _unset
+	_then
+		include_comments? << _true
+	_endif
 	_local method_record << property_list.new()
 	method_record[:name] << method_object.name.as_charvec()
 	method_record[:private?] << method_object.private?
@@ -186,12 +205,16 @@ _method okf_method_collector.int!method_record(method_object, class_name, exempl
 	_else
 		_local method_location << _self.metadata_location(method_object)
 		method_record[:module] << method_location[2]
-		method_record[:classification] << _self.method_classification(method_object, class_name)
-		method_record[:arguments] << _self.int!method_arguments(method_object)
-		_local comments << _self.get_method_public_comments(method_object.name, class_name)
-		_local line_breaks << sw_regexp.new("[" + %newline + %u000D + "]+")
-		method_record[:comment] << line_breaks.replace_all(
-			comments.as_charvec(), " ")
+		method_record[:classification] << _self.method_classification(method_object, class_name, include_comments?)
+		method_record[:arguments] << _self.method_arguments(method_object)
+		method_record[:comment] << ""
+		_if include_comments?
+		_then
+			_local comments << _self.get_method_public_comments(method_object.name, class_name)
+			_local line_breaks << sw_regexp.new("[" + %newline + %u000D + "]+")
+			method_record[:comment] << line_breaks.replace_all(
+				comments.as_charvec(), " ")
+		_endif
 	_endif
 	_return method_record
 _endmethod
@@ -215,8 +238,21 @@ _endmethod
 $
 
 _pragma(classify_level=restricted, topic={okf, methods})
-_private _method okf_method_collector.metadata_location(info)
-	# Returns the product/module names from source metadata or the source path.
+_method okf_method_collector.class_public_comments(class_name)
+	## Returns the available public class comments, or an empty string.
+	_local comments
+	_try
+		comments << sw:method_finder.get_class_public_comments(class_name)
+	_when user_error
+		comments << _unset
+	_endtry
+	_return comments.default("")
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, methods})
+_method okf_method_collector.metadata_location(info)
+	## Returns the product/module names from source metadata or the source path.
 	_local source_module << info.source_module
 	_if source_module _isnt _unset _andif source_module.product _isnt _unset
 	_then
@@ -228,12 +264,16 @@ _endmethod
 $
 
 _pragma(classify_level=restricted, topic={okf, methods})
-_private _method okf_method_collector.method_classification(method_object, class_name)
+_private _method okf_method_collector.method_classification(method_object, class_name, use_finder?)
 	# Returns the method's classification level, or an empty string if unknown.
 	_local value << method_object.value
-	_if value.responds_to?(:classify_level)
+	_if value.responds_to?(:classify_level) _andif value.classify_level _isnt _unset
 	_then
 		_return value.classify_level.as_charvec()
+	_endif
+	_if _not use_finder?
+	_then
+		_return ""
 	_endif
 	_local info << _self.get_method_info(method_object.name, class_name)
 	_if info _is _unset
@@ -271,8 +311,8 @@ _endmethod
 $
 
 _pragma(classify_level=restricted, topic={okf, methods})
-_method okf_method_collector.int!method_arguments(method_object)
-	# Formats a procedure's argument list, including optional and gather markers.
+_method okf_method_collector.method_arguments(method_object)
+	## Formats a procedure's argument list, including optional and gather markers.
 	_local value << method_object.value
 	_if _not value.is_kind_of?(procedure)
 	_then

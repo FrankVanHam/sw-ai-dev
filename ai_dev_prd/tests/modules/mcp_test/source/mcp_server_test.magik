@@ -530,7 +530,8 @@ _method mcp_server_test.test_builtin_self_registration()
 		mcp_remove_exemplar_tool,
 		mcp_load_product_tool,
 		mcp_run_tests_tool,
-		mcp_evaluate_magik_tool}.elements()
+		mcp_evaluate_magik_tool,
+		mcp_class_browser_tool}.elements()
 	_loop
 		_local definition << executor.definition()
 		_local registered << mcp_tool_registry.tool(definition.id)

@@ -19,3 +19,10 @@ test
 	framework munit
 	args mcp_server_test
 end
+
+test
+	name mcp_class_browser
+	topics munit,mcp,methods
+	framework munit
+	args mcp_class_browser_test
+end

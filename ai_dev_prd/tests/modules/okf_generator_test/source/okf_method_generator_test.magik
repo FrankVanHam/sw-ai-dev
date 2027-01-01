@@ -321,7 +321,7 @@ _method okf_method_generator_test.test_collector_product_filter_and_groups()
 	_local a_module << sw:sw_module_manager.module(:okf_generator)
 	_local product_name << a_module.product.name.as_charvec()
 	_local collector << okf_method_collector.new({product_name.uppercase})
-	_local groups << collector.int!exemplar_groups()
+	_local groups << collector.exemplar_groups()
 	_local found_generator? << _false
 	_for group _over groups.elements()
 	_loop

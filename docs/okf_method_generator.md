@@ -1,7 +1,8 @@
 # Method generator
 
-Load `okf_generator` in the application session. It requires `okf`,
-`method_finder`, and the `markdown` Java bundle.
+Load `okf_generator` in the application session. It requires `okf` and
+`method_metadata`, which requires `method_finder`, as well as the `markdown`
+Java bundle.
 
 `okf_method_generator` creates an OKF bundle of locally defined methods in the
 current application. The optional second argument filters the exemplar
@@ -38,7 +39,8 @@ When a product filter is supplied, exemplars whose source product cannot be
 resolved are excluded.
 
 The generator delegates discovery, product filtering and method metadata
-collection to the internal `okf_method_collector`. It uses `method_finder`
+collection to the internal `okf_method_collector` in the shared
+`method_metadata` module, also used by the MCP class browser. It uses `method_finder`
 for public comments and, when runtime classification is unavailable,
 classification metadata. It does not use the finder to discover exemplars or
 enumerate methods. A `user_error` while looking up class or method comments

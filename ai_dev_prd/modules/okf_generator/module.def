@@ -6,5 +6,5 @@ end
 
 requires
 	okf
-	method_finder
+	method_metadata
 end
