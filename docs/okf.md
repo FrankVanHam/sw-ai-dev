@@ -71,6 +71,7 @@ files to be overwritten. On error, a partial tree can remain.
 ## Generators
 
 See the [condition generator](okf_condition_generator.md),
-[method generator](okf_method_generator.md), and
-[datamodel generator](okf_datamodel_generator.md) references.
+[method generator](okf_method_generator.md),
+[datamodel generator](okf_datamodel_generator.md), and
+[icon generator](okf_icon_generator.md) references.
 

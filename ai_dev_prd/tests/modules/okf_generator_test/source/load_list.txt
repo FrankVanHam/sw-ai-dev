@@ -4,3 +4,4 @@ okf_condition_generator_test
 # okf_condition_full_test
 okf_datamodel_generator_test
 okf_method_generator_test
+okf_icon_generator_test

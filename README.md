@@ -40,6 +40,11 @@ The `okf_generator` module includes:
 
 [Read the Method generator documentation](docs/okf_method_generator.md)
 
+- `okf_icon_generator` creates a searchable inventory of registered modules'
+  icon resources, using filenames and product/module metadata.
+
+[Read the Icon generator documentation](docs/okf_icon_generator.md)
+
 # Markdown
 The Smallworld module markdown provides tools to read and write markdown files.   
 

@@ -1,7 +1,7 @@
 okf_generator_test 1
 
 description
-	Tests Smallworld datamodel, condition and method OKF generation.
+	Tests Smallworld datamodel, condition, method and icon OKF generation.
 end
 
 requires
@@ -39,4 +39,11 @@ test
 	topics munit,okf,methods
 	framework munit
 	args okf_method_generator_test
+end
+
+test
+	name okf_generator_icons
+	topics munit,okf,icons
+	framework munit
+	args okf_icon_generator_test
 end

@@ -1,0 +1,166 @@
+#% text_encoding = iso8859_1
+_package user
+$
+
+_pragma(classify_level=restricted, topic={okf, icons})
+## Tests icon discovery and filename-based OKF indexing.
+def_slotted_exemplar(:okf_icon_generator_test, {}, :test_case)
+$
+
+_pragma(classify_level=restricted, topic={okf, icons})
+## Provides product and module metadata for isolated resource tests.
+def_slotted_exemplar(:okf_icon_test_owner, {{:name, _unset}, {:description, _unset}})
+$
+
+_pragma(classify_level=restricted, topic={okf, icons})
+okf_icon_test_owner.define_slot_access(:name, :writable)
+$
+
+_pragma(classify_level=restricted, topic={okf, icons})
+okf_icon_test_owner.define_slot_access(:description, :writable)
+$
+
+_pragma(classify_level=restricted, topic={okf, icons})
+_method okf_icon_test_owner.new(name, description)
+	_local result << _clone
+	result.name << name
+	result.description << description
+	_return result
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, icons})
+_method okf_icon_generator_test.test_filename_search_terms()
+	_local generator << okf_icon_generator.new("unused")
+	_self.assert_equals("SAVE AS", generator.int!search_terms("SaveAs.png"))
+	_self.assert_equals("TRACE OUT GREY", generator.int!search_terms("trace_out-grey.PNG"))
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, icons})
+_method okf_icon_generator_test.test_collects_image_files()
+	## Discovers image files and excludes non-images and directories.
+	_local token << system.create_temp_file("okf-icons")
+	_local directory << token + "_icons"
+	_local image << system.pathname_down(directory, "SaveAs.PNG")
+	_local text << system.pathname_down(directory, "readme.txt")
+	_local image_directory << system.pathname_down(directory, "folder.png")
+	_protect
+		system.mkdir(directory)
+		_local output << external_text_output_stream.new(image, :utf8)
+		_protect
+			output.write("fixture")
+		_protection
+			output.close()
+		_endprotect
+		output << external_text_output_stream.new(text, :utf8)
+		_protect
+			output.write("not an icon")
+		_protection
+			output.close()
+		_endprotect
+		system.mkdir(image_directory)
+		_local records << rope.new()
+		_local product << okf_icon_test_owner.new(:product_a, "Product A")
+		_local a_module << okf_icon_test_owner.new(:module_a, "Module A")
+		okf_icon_generator.new("unused").int!collect_files(
+			records, product, a_module, "base", "icons", directory)
+		_self.assert_equals(1, records.size)
+		_self.assert_equals("SaveAs.PNG", records[1][:filename])
+		_self.assert_equals(image, records[1][:path])
+		_self.assert_equals("product_a", records[1][:product])
+		_self.assert_equals("module_a", records[1][:module])
+		_self.assert_equals("base", records[1][:language])
+	_protection
+		_if system.file_exists?(image) _then system.unlink(image) _endif
+		_if system.file_exists?(text) _then system.unlink(text) _endif
+		_if system.file_exists?(image_directory) _then system.rmdir(image_directory) _endif
+		_if system.file_exists?(directory) _then system.rmdir(directory) _endif
+		system.unlink(token)
+	_endprotect
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, icons})
+_method okf_icon_generator_test.test_collects_both_resource_kinds()
+	## Finds icons and bitmaps in a module's language resource directory.
+	_local token << system.create_temp_file("okf-icons-module")
+	_local resources << token + "_resources"
+	_local language << system.pathname_down(resources, "base")
+	_local icons << system.pathname_down(language, "icons")
+	_local bitmaps << system.pathname_down(language, "bitmaps")
+	_local icon << system.pathname_down(icons, "save.png")
+	_local bitmap << system.pathname_down(bitmaps, "open.png")
+	_protect
+		system.mkdir_tree(icons)
+		system.mkdir_tree(bitmaps)
+		_local output << external_text_output_stream.new(icon, :utf8)
+		_protect output.write("icon") _protection output.close() _endprotect
+		output << external_text_output_stream.new(bitmap, :utf8)
+		_protect output.write("bitmap") _protection output.close() _endprotect
+		_local records << rope.new()
+		okf_icon_generator.new("unused").int!collect_module(
+			records, okf_icon_test_owner.new(:product_a, "Product A"),
+			okf_icon_test_owner.new(:module_a, "Module A"), resources)
+		_self.assert_equals(2, records.size)
+		_local kinds << equality_hash_table.new()
+		_for record _over records.elements()
+		_loop
+			_self.assert_equals("base", record[:language])
+			kinds[record[:kind]] << _true
+		_endloop
+		_self.assert_true(kinds["icons"])
+		_self.assert_true(kinds["bitmaps"])
+	_protection
+		_if system.file_exists?(icon) _then system.unlink(icon) _endif
+		_if system.file_exists?(bitmap) _then system.unlink(bitmap) _endif
+		_if system.file_exists?(icons) _then system.rmdir(icons) _endif
+		_if system.file_exists?(bitmaps) _then system.rmdir(bitmaps) _endif
+		_if system.file_exists?(language) _then system.rmdir(language) _endif
+		_if system.file_exists?(resources) _then system.rmdir(resources) _endif
+		system.unlink(token)
+	_endprotect
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, icons})
+_method okf_icon_generator_test.test_catalog_preserves_distinct_resources()
+	## Identically named resources retain separate concepts and catalog links.
+	_local records << rope.new()
+	_for fixture _over {
+		{"b/SaveAs.png", "bitmaps"},
+		{"a/SaveAs.png", "icons"}
+	}.elements()
+	_loop
+		_local record << property_list.new()
+		record[:product] << "product_a"
+		record[:product_description] << "Product A"
+		record[:module] << "module_a"
+		record[:module_description] << "Module A"
+		record[:language] << "base"
+		record[:kind] << fixture[2]
+		record[:filename] << "SaveAs.png"
+		record[:path] << fixture[1]
+		records.add_last(record)
+	_endloop
+	_local generator << okf_icon_generator.new("unused")
+	_local root << generator.int!bundle_for_records(records).root_directory
+	_local entries << root.int!entries()
+	_self.assert_equals(2, entries.size)
+	_local modules << entries[1][2].int!entries()
+	_local icons << modules[1][2].int!entries()
+	_self.assert_equals(2, icons.size)
+	_local first << md_markdown_renderer.new().render(icons[1][2].as_document())
+	_local second << md_markdown_renderer.new().render(icons[2][2].as_document())
+	_self.assert_not_unset(first.index_of_seq("a/SaveAs.png"))
+	_self.assert_not_unset(second.index_of_seq("b/SaveAs.png"))
+	_self.assert_not_unset(first.index_of_seq("Action and dialog usage: unknown"))
+	_local indexes << entries[2][2].int!entries()
+	_self.assert_equals(2, indexes.size)
+	_self.assert_equals("terms-S.md", indexes[2][1])
+	_local catalog << md_markdown_renderer.new().render(indexes[2][2].as_document())
+	_self.assert_not_unset(catalog.index_of_seq("SAVE"))
+	_self.assert_not_unset(catalog.index_of_seq("../product-1/module-1/icon-1.md"))
+	_self.assert_not_unset(catalog.index_of_seq("../product-1/module-1/icon-2.md"))
+_endmethod
+$

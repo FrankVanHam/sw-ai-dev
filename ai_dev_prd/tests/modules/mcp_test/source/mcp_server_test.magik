@@ -442,6 +442,10 @@ _method mcp_server_test.test_load_product_directory_fallback()
 				_then
 					condition.raise(:sw_product_not_found, :name, product_or_path_name)
 				_endif
+				_if product_or_path_name = "mcp_missing_directory"
+				_then
+					_return _unset
+				_endif
 				_return existing_product
 			_endproc)
 
@@ -469,6 +473,49 @@ _method mcp_server_test.test_load_product_directory_fallback()
 			missing_rejected? << _true
 		_endtry
 		_self.assert_true(missing_rejected?)
+
+		_local missing_directory_rejected? << _false
+		_try
+			mcp_load_product_tool.execute(hash_table.new_with(
+				:product_name, "mcp_other_product",
+				:product_directory, "mcp_missing_directory"))
+		_when sw_product_not_found
+			missing_directory_rejected? << _true
+		_endtry
+		_self.assert_true(missing_directory_rejected?)
+	_protection
+		stub_method_helper.restore_stubbed_method(smallworld_product, :|add_product()|)
+		stub_method_helper.restore_stubbed_method(smallworld_product, :|product()|)
+	_endprotect
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+_method mcp_server_test.test_load_registered_product_ignores_fallback()
+	## Uses the registered product without consulting the optional directory.
+	_local existing_product << smallworld_product.product(:ai_dev_prd)
+	_self.assert_not_unset(existing_product)
+	_local requested << rope.new()
+	_protect
+		stub_method_helper.replace_method(
+			smallworld_product,
+			:|product()|,
+			_proc(name, _optional types)
+				_return _unset
+			_endproc)
+		stub_method_helper.replace_method(
+			smallworld_product,
+			:|add_product()|,
+			_proc(product_or_path_name, _optional object, parent, qualifiers)
+				_import requested, existing_product
+				requested.add_last(product_or_path_name)
+				_return existing_product
+			_endproc)
+		mcp_load_product_tool.execute(hash_table.new_with(
+			:product_name, "ai_dev_prd",
+			:product_directory, "mcp_unused_directory"))
+		_self.assert_equals(1, requested.size)
+		_self.assert_true(requested[1] _is :ai_dev_prd)
 	_protection
 		stub_method_helper.restore_stubbed_method(smallworld_product, :|add_product()|)
 		stub_method_helper.restore_stubbed_method(smallworld_product, :|product()|)

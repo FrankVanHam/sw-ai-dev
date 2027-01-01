@@ -1,0 +1,317 @@
+#% text_encoding = iso8859_1
+_package user
+$
+
+_pragma(classify_level=basic, topic={okf, icons})
+## Generates a searchable inventory of registered Smallworld module icons.
+def_slotted_exemplar(:okf_icon_generator, {{:output_directory, _unset}})
+$
+
+_pragma(classify_level=basic, topic={okf, icons})
+_method okf_icon_generator.new(output_directory)
+	## Creates an icon generator for OUTPUT_DIRECTORY.
+	##
+	## OUTPUT_DIRECTORY is a non-empty path to a bundle directory that does
+	## not yet exist. Returns an okf_icon_generator.
+	_if _not output_directory.is_kind_of?(char16_vector) _orif output_directory.empty?
+	_then
+		condition.raise(:error, :string, "Expected a non-empty OKF output path")
+	_endif
+	_return _clone.init(output_directory)
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, icons})
+_private _method okf_icon_generator.init(output_directory)
+	.output_directory << output_directory.copy()
+	_return _self
+_endmethod
+$
+
+_pragma(classify_level=basic, topic={okf, icons})
+_method okf_icon_generator.generate()
+	## Writes the icon bundle and returns _unset.
+	##
+	## OUTPUT_DIRECTORY must not exist and must be exclusively owned by the
+	## caller. Enumeration and writing errors propagate.
+	_self.build_bundle().write_new(.output_directory)
+	_return _unset
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, icons})
+_method okf_icon_generator.build_bundle()
+	## Builds an icon bundle from the current registered products.
+	_return _self.int!bundle_for_records(_self.int!records())
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, icons})
+_method okf_icon_generator.int!records()
+	## Enumerates icon resources in every defined module of registered products.
+	_local records << rope.new()
+	_for product _over sw:smallworld_product.products.fast_elements()
+	_loop
+		_for a_module _over product.defined_modules.fast_elements()
+		_loop
+			_local resources << system.pathname_down(a_module.full_directory, "resources")
+			_if system.file_exists?(resources)
+			_then
+				_self.int!collect_module(records, product, a_module, resources)
+			_endif
+		_endloop
+	_endloop
+	_return records
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, icons})
+_method okf_icon_generator.int!collect_module(records, product, a_module, resources)
+	## Collects icon and bitmap files from language directories in RESOURCES.
+	_local languages << directory_channel.new(resources)
+	_protect
+		_loop
+			_local language_path << languages.get_full()
+			_if language_path _is _unset _then _leave _endif
+			_if file_status.new(language_path).basic_type _is :directory
+			_then
+				_local language << system.pathname_components(language_path)
+				_for kind _over {"icons", "bitmaps"}.elements()
+				_loop
+					_local icon_directory << system.pathname_down(language_path, kind)
+					_if system.file_exists?(icon_directory)
+					_then
+						_self.int!collect_files(records, product, a_module,
+							language, kind, icon_directory)
+					_endif
+				_endloop
+			_endif
+		_endloop
+	_protection
+		languages.close()
+	_endprotect
+	_return _unset
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, icons})
+_method okf_icon_generator.int!collect_files(records, product, a_module, language, kind, directory)
+	## Collects supported image files directly within DIRECTORY.
+	_local image_name << sw_regexp.new("(?i).*[.](png|gif|bmp|ico|svg|jpg|jpeg|xpm)")
+	_local files << directory_channel.new(directory)
+	_protect
+		_loop
+			_local path << files.get_full()
+			_if path _is _unset _then _leave _endif
+			_local filename << system.pathname_components(path)
+			_if image_name.matches?(filename) _andif
+			    file_status.new(path).basic_type _isnt :directory
+			_then
+				_local record << property_list.new()
+				record[:product] << product.name.as_charvec()
+				record[:product_description] << _self.int!text(product.description)
+				record[:module] << a_module.name.as_charvec()
+				record[:module_description] << _self.int!text(a_module.description)
+				record[:language] << language
+				record[:kind] << kind
+				record[:filename] << filename
+				record[:path] << path
+				records.add_last(record)
+			_endif
+		_endloop
+	_protection
+		files.close()
+	_endprotect
+	_return _unset
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, icons})
+_method okf_icon_generator.int!text(value)
+	## Returns VALUE as text, or an empty string when it is unavailable.
+	_if value _is _unset _then _return "" _endif
+	_return value.as_charvec()
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, icons})
+_method okf_icon_generator.int!search_terms(filename)
+	## Returns filename-derived search words, not inferred icon meanings.
+	_local stem << sw_regexp.new("[.][^.]+$").replace_all(filename, "")
+	_local separated << sw_regexp.new("([a-z0-9])([A-Z])").replace_all(stem, "$1 $2")
+	separated << sw_regexp.new("[^A-Za-z0-9]+").replace_all(separated, " ")
+	_return separated.uppercase.trim_spaces()
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, icons})
+_method okf_icon_generator.int!bundle_for_records(records)
+	## Builds a bundle and filename-word indexes from icon RECORDS.
+	_local sorted << sorted_collection.new_from(records,
+		_proc(a, b)
+			>> _if a[:product] = b[:product]
+			_then
+				>> _if a[:module] = b[:module]
+				_then >> a[:path] _cf b[:path]
+				_else >> a[:module] _cf b[:module] _endif
+			_else >> a[:product] _cf b[:product] _endif
+		_endproc)
+	_local bundle << okf_bundle.new("Smallworld icons",
+		"Icon resources from registered products, searchable by filename and module.")
+	bundle.put_metadata("okf_version", "0.3")
+	_local root << bundle.root_directory
+	root.generate_index()
+	_local search_entries << rope.new()
+	_local timestamp << md_yaml_front_matter_block.new().utc_now()
+	_local product_name, module_name, product_directory, module_directory
+	_local product_index << 0
+	_local module_index << 0
+	_local icon_index << 0
+	_for record _over sorted.elements()
+	_loop
+		_if product_name _is _unset _orif product_name ~= record[:product]
+		_then
+			product_name << record[:product]
+			module_name << _unset
+			product_index +<< 1
+			module_index << 0
+			product_directory << root.add_directory(
+				write_string("product-", product_index),
+				write_string(product_name, " - ", record[:product_description]))
+			product_directory.generate_index()
+		_endif
+		_if module_name _is _unset _orif module_name ~= record[:module]
+		_then
+			module_name << record[:module]
+			module_index +<< 1
+			module_directory << product_directory.add_directory(
+				write_string("module-", module_index),
+				write_string(module_name, " - ", record[:module_description]))
+			module_directory.generate_index()
+		_endif
+		icon_index +<< 1
+		_local filename << write_string("icon-", icon_index, ".md")
+		module_directory.add_concept(filename, _self.int!icon_concept(record, timestamp))
+		_local destination << write_string(
+			"product-", product_index, "/module-", module_index, "/", filename)
+		_local seen << equality_hash_table.new()
+		_for word _over _self.int!search_terms(record[:filename]).split_by(%space).elements()
+		_loop
+			_if word.size > 0 _andif _not seen.includes_key?(word)
+			_then
+				seen[word] << _true
+				search_entries.add_last({word, record, destination})
+			_endif
+		_endloop
+	_endloop
+	_self.int!add_search_indexes(root, search_entries)
+	_return bundle
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, icons})
+_method okf_icon_generator.int!add_search_indexes(root, entries)
+	## Adds alphabetical filename-word indexes linking to icon concepts.
+	_local directory << root.add_directory("terms",
+		"Filename words; select the page for the first letter of a search word.")
+	directory.generate_index()
+	_local sorted << sorted_collection.new_from(entries,
+		_proc(a, b)
+			>> _if a[1] = b[1] _then >> a[3] _cf b[3]
+			_else >> a[1] _cf b[1] _endif
+		_endproc)
+	_local letter, body, list
+	_for entry _over sorted.elements()
+	_loop
+		_local next_letter << entry[1].subseq(1, 1)
+		_if letter _is _unset _orif letter ~= next_letter
+		_then
+			_if letter _isnt _unset
+			_then _self.int!finish_search_index(directory, letter, body, list) _endif
+			letter << next_letter
+			body << md_document.new()
+			_self.int!heading(body, "Icon filename words: " + letter)
+			_self.int!paragraph(body,
+				"These words come from filenames and do not establish icon meaning or usage.")
+			list << md_bullet_list.new()
+			list.set_tight(_true)
+			list.set_marker("-")
+		_endif
+		_local record << entry[2]
+		_local item << md_list_item.new()
+		_local paragraph << md_paragraph.new()
+		paragraph.append_child(md_text.new(entry[1] + " - "))
+		_local link << md_link.new()
+		link.set_destination("../" + entry[3])
+		link.append_child(md_text.new(record[:filename]))
+		paragraph.append_child(link)
+		paragraph.append_child(md_text.new(write_string(
+			" - ", record[:product], " / ", record[:module], " / ",
+			record[:language], " / ", record[:kind])))
+		item.append_child(paragraph)
+		list.append_child(item)
+	_endloop
+	_if letter _isnt _unset
+	_then _self.int!finish_search_index(directory, letter, body, list) _endif
+	_return _unset
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, icons})
+_method okf_icon_generator.int!finish_search_index(directory, letter, body, list)
+	## Adds a completed alphabetical index page.
+	body.append_child(list)
+	_local concept << okf_concept.new("Smallworld icon search index", body)
+	concept.put_metadata("title", "Filename words: " + letter)
+	concept.put_metadata("description", "Filename-derived icon search words beginning with " + letter + ".")
+	concept.put_metadata("tags", {"icons", "filename search"})
+	directory.add_concept("terms-" + letter + ".md", concept)
+	_return _unset
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, icons})
+_method okf_icon_generator.int!icon_concept(record, timestamp)
+	## Builds one resource concept without asserting unobserved usage.
+	_local body << md_document.new()
+	_self.int!heading(body, record[:filename])
+	_self.int!paragraph(body, write_string("Product: ", record[:product]))
+	_self.int!paragraph(body, write_string("Product description: ", record[:product_description]))
+	_self.int!paragraph(body, write_string("Module: ", record[:module]))
+	_self.int!paragraph(body, write_string("Module description: ", record[:module_description]))
+	_self.int!paragraph(body, write_string("Language: ", record[:language]))
+	_self.int!paragraph(body, write_string("Resource type: ", record[:kind]))
+	_self.int!paragraph(body, write_string("Resource path: ", record[:path]))
+	_self.int!paragraph(body, write_string(
+		"Filename search terms (not verified meaning): ", _self.int!search_terms(record[:filename])))
+	_self.int!paragraph(body, "Action and dialog usage: unknown.")
+	_local concept << okf_concept.new("Smallworld icon", body)
+	concept.put_metadata("title", record[:filename])
+	concept.put_metadata("description", write_string(
+		"Icon resource in ", record[:product], " / ", record[:module], "."))
+	concept.put_metadata("tags", {"icons", record[:product], record[:module]})
+	concept.put_metadata_mapping("sources", {"resource"}, {record[:path]}, _true)
+	concept.put_metadata_mapping("generated", {"by", "at"},
+		{"okf_generator/1", timestamp}, _false)
+	_return concept
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, icons})
+_method okf_icon_generator.int!heading(document, title)
+	## Adds a heading to DOCUMENT.
+	_local heading << md_heading.new()
+	heading.set_level(1)
+	heading.append_child(md_text.new(title))
+	document.append_child(heading)
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={okf, icons})
+_method okf_icon_generator.int!paragraph(document, text)
+	## Adds a paragraph to DOCUMENT.
+	_local paragraph << md_paragraph.new()
+	paragraph.append_child(md_text.new(text))
+	document.append_child(paragraph)
+_endmethod
+$

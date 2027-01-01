@@ -56,17 +56,7 @@ _method mcp_load_product_tool.execute(arguments)
 	_local product << smallworld_product.product(product_symbol)
 	_if product _is _unset
 	_then
-		_try 
-			smallworld_product.add_product(product_symbol)
-		_when sw_product_not_found, sw_layered_products_not_found
-			# Not registered: use the directory instead.
-			_local dir << arguments[:product_directory]
-			_if dir _is _unset _orif dir.empty?
-			_then
-				condition.raise(:error, :string, "product_directory is required when product is not registered")
-			_endif
-			smallworld_product.add_product(dir)
-		_endtry
+		_self.add_product(product_symbol, arguments[:product_directory])
 	_else
 		product.reinitialise()
 	_endif
