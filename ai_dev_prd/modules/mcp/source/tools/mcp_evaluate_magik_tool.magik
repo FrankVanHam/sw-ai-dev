@@ -3,7 +3,7 @@ _package user
 $
 
 _pragma(classify_level=restricted, topic={mcp})
-## Executes free-form Magik code for MCP clients, logging every request.
+## Executes free-form Magik code for MCP clients.
 def_slotted_exemplar(:mcp_evaluate_magik_tool, {})
 $
 
@@ -36,15 +36,12 @@ $
 
 _pragma(classify_level=restricted, topic={mcp})
 _method mcp_evaluate_magik_tool.execute(arguments)
-	## Logs and executes ARGUMENTS[:code], returning the text written to !output!.
+	## Executes ARGUMENTS[:code], returning the text written to !output!.
 	_local code << arguments[:code]
 	_if code _is _unset _orif code.empty?
 	_then
 		condition.raise(:error, :string, "code is required")
 	_endif
-
-	# Log first so that failing or hanging code is recorded too.
-	_self.log_code(code)
 
 	_local output << internal_text_output_stream.new()
 	_local input << internal_text_input_stream.new(code)
@@ -67,32 +64,6 @@ _method mcp_evaluate_magik_tool.execute(arguments)
 		_endloop
 	_endblock
 	_return output.string
-_endmethod
-$
-
-_pragma(classify_level=restricted, topic={mcp})
-_method mcp_evaluate_magik_tool.log_file_name
-	## The log file, in FVH_MCP_FREE_EXPRESSION_LOG_DIR or else the temp directory.
-	_local directory << system.getenv("FVH_MCP_FREE_EXPRESSION_LOG_DIR")
-	_if directory _is _unset _orif directory.empty?
-	_then
-		directory << system.temp_directory_name
-	_endif
-	_return system.create_temp_file("mcp_free_expression.log", directory)
-_endmethod
-$
-
-_pragma(classify_level=restricted, topic={mcp})
-_private _method mcp_evaluate_magik_tool.log_code(code)
-	# Appends a timestamped copy of CODE to the log file.
-	_local file_name << _self.log_file_name
-	system.mkdir_tree(system.pathname_up(file_name))
-	_local stream << external_text_output_stream.new_appending(file_name, :utf8)
-	_protect
-		stream.write("----- ", date_time.now(), " -----", %newline, code, %newline)
-	_protection
-		stream.close()
-	_endprotect
 _endmethod
 $
 

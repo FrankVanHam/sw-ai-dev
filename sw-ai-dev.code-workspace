@@ -1,0 +1,17 @@
+{
+	"folders": [
+		{
+			"path": "."
+		},
+		{
+			"path": "D:/SW-CoPilot/src/eo/core_libs"
+		},
+		{
+			"path": "D:/SW-CoPilot/src/eo/sw_core"
+		},
+		{
+			"path": "D:/SW-CoPilot/src/eo/sw_core_libs"
+		}
+	],
+	"settings": {}
+}

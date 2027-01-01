@@ -187,51 +187,236 @@ _endmethod
 $
 
 _pragma(classify_level=restricted, topic={mcp})
-_method mcp_server_test.test_evaluate_magik_output_and_log()
-	## Captures output of several chunks and logs the code, also when it fails.
-	_local variable << "FVH_MCP_FREE_EXPRESSION_LOG_DIR"
+_method mcp_server_test.test_tool_request_and_response_logs()
+	## Logs requests and responses, including failures, separately for each tool.
+	_local variable << "FVH_MCP_LOG_DIR"
 	_local original_value << system.getenv(variable)
-	_local directory << system.pathname_down(
-		system.temp_directory_name, "mcp_evaluate_test", "logs")
-	system.putenv(variable, directory)
-	_local log_file << mcp_evaluate_magik_tool.log_file_name
+	_local token << system.create_temp_file("mcp-log-test")
+	_local directory << token + "_logs"
+	_local first_file, second_file, other_session_file
+	_local first_id << "mcp_log_test_first"
+	_local second_id << "mcp_log_test_second"
+	_local first_registered? << _false
+	_local second_registered? << _false
 	_protect
-		_if system.file_exists?(log_file)
-		_then
-			system.unlink(log_file)
-		_endif
+		system.putenv(variable, directory)
+		_local server << magik_mcp_server.new(0)
+		system.putenv(variable, original_value.default(""))
+		mcp_tool_registry.register(magik_mcp_tool.new(
+			first_id, first_id, "Log test", "{}", 10, _self))
+		first_registered? << _true
+		mcp_tool_registry.register(magik_mcp_tool.new(
+			second_id, second_id, "Log test", "{}", 10, _self))
+		second_registered? << _true
+		first_file << server.log_file_name(first_id)
+		second_file << server.log_file_name(second_id)
+		_self.assert_true(first_file ~= second_file)
+		_self.assert_equals(first_file, server.log_file_name(first_id))
 
-		_local code <<
-			"_block" + %newline +
-			"	write('first chunk')" + %newline +
-			"_endblock" + %newline +
-			"$" + %newline +
-			"write('second chunk')" + %newline +
-			"$" + %newline
-		_local result << mcp_evaluate_magik_tool.execute(
-			hash_table.new_with(:code, code))
-		_self.assert_not_unset(result.index_of_seq("first chunk"))
-		_self.assert_not_unset(result.index_of_seq("second chunk"))
+		_local response << server.execute_tool_request(hash_table.new_with(
+			:id, "request-one", :tool_id, first_id,
+			:arguments, hash_table.new_with(:text, "answer " + %u00E9)))
+		_self.assert_true(response[:success])
+		response << server.execute_tool_request(hash_table.new_with(
+			:id, "request-two", :tool_id, first_id,
+			:arguments, hash_table.new_with(:raise_error?, _true)))
+		_self.assert_false(response[:success])
+		response << server.execute_tool_request(hash_table.new_with(
+			:id, "request-three", :tool_id, second_id,
+			:arguments, hash_table.new_with(:text, "other answer")))
+		_self.assert_true(response[:success])
 
-		_local rejected? << _false
-		_try
-			mcp_evaluate_magik_tool.execute(hash_table.new_with(
-				:code, "condition.raise(:error, :string, 'mcp evaluate failure')"))
-		_when error
-			rejected? << _true
-		_endtry
-		_self.assert_true(rejected?)
+		_local input << external_text_input_stream.new(first_file, :utf8)
+		_protect
+			_local decoder << json_decoder.new()
+			_local record << decoder.parse_string(input.get_line())
+			_self.assert_equals("request", record[:phase])
+			_self.assert_equals("request-one", record[:id])
+			_self.assert_not_unset(record[:timestamp])
+			_self.assert_equals("answer " + %u00E9, record[:arguments][:text])
+			record << decoder.parse_string(input.get_line())
+			_self.assert_equals("response", record[:phase])
+			_self.assert_equals("request-one", record[:id])
+			_self.assert_true(record[:success])
+			_self.assert_equals("answer " + %u00E9, record[:text])
+			record << decoder.parse_string(input.get_line())
+			_self.assert_equals("request", record[:phase])
+			_self.assert_equals("request-two", record[:id])
+			record << decoder.parse_string(input.get_line())
+			_self.assert_equals("response", record[:phase])
+			_self.assert_equals("request-two", record[:id])
+			_self.assert_false(record[:success])
+			_self.assert_not_unset(record[:text].index_of_seq("MCP regression tool failure"))
+			_self.assert_unset(input.get_line())
+		_protection
+			input.close()
+		_endprotect
 
-		_local log << magik_text.new().load_file(log_file).write_string
-		_self.assert_not_unset(log.index_of_seq("second chunk"))
-		_self.assert_not_unset(log.index_of_seq("mcp evaluate failure"))
+		input << external_text_input_stream.new(second_file, :utf8)
+		_protect
+			_local decoder << json_decoder.new()
+			_local record << decoder.parse_string(input.get_line())
+			_self.assert_equals("request-three", record[:id])
+			record << decoder.parse_string(input.get_line())
+			_self.assert_equals("other answer", record[:text])
+			_self.assert_unset(input.get_line())
+		_protection
+			input.close()
+		_endprotect
+		other_session_file << mcp_tool_log.new(directory).file_name(first_id)
+		_self.assert_true(first_file ~= other_session_file)
 	_protection
 		system.putenv(variable, original_value.default(""))
-		_if system.file_exists?(log_file)
-		_then
-			system.unlink(log_file)
-		_endif
+		_if first_registered? _then mcp_tool_registry.remove(first_id) _endif
+		_if second_registered? _then mcp_tool_registry.remove(second_id) _endif
+		_if first_file _isnt _unset _andif system.file_exists?(first_file) _then system.unlink(first_file) _endif
+		_if second_file _isnt _unset _andif system.file_exists?(second_file) _then system.unlink(second_file) _endif
+		_if other_session_file _isnt _unset _andif system.file_exists?(other_session_file) _then system.unlink(other_session_file) _endif
+		_if system.file_exists?(directory) _then system.rmdir(directory) _endif
+		system.unlink(token)
 	_endprotect
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+_method mcp_server_test.test_request_log_failure_prevents_execution()
+	## Reports an unusable log directory without executing the tool.
+	_local variable << "FVH_MCP_LOG_DIR"
+	_local original_value << system.getenv(variable)
+	_local file_name << system.create_temp_file("mcp-log-invalid-directory")
+	_local id << "mcp_log_failure_test"
+	_local registered? << _false
+	_protect
+		system.putenv(variable, file_name)
+		_local server << magik_mcp_server.new(0)
+		system.putenv(variable, original_value.default(""))
+		mcp_tool_registry.register(magik_mcp_tool.new(
+			id, id, "Log failure test", "{}", 10, _self))
+		registered? << _true
+		_local response << server.execute_tool_request(hash_table.new_with(
+			:id, "request", :tool_id, id,
+			:arguments, hash_table.new_with(:raise_error?, _true)))
+		_self.assert_false(response[:success])
+		_self.assert_unset(response[:text].index_of_seq("MCP regression tool failure"))
+	_protection
+		system.putenv(variable, original_value.default(""))
+		_if registered? _then mcp_tool_registry.remove(id) _endif
+		system.unlink(file_name)
+	_endprotect
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+_method mcp_server_test.test_response_log_failure_is_reported()
+	## Reports logging failures after execution without hiding the original result.
+	_local server << magik_mcp_server.new(0)
+	_local id << "mcp_log_response_failure_test"
+	_local file_name
+	_local registered? << _false
+	_local stubbed? << _false
+	_protect
+		mcp_tool_registry.register(magik_mcp_tool.new(
+			id, id, "Log failure test", "{}", 10, _self))
+		registered? << _true
+		file_name << server.log_file_name(id)
+		stub_method_helper.replace_method(
+			mcp_tool_log,
+			:|append()|,
+			_proc(path, record)
+				_if record[:phase] = "response"
+				_then
+					condition.raise(:file_not_creatable, :filename, path)
+				_endif
+			_endproc)
+		stubbed? << _true
+		_local response << server.execute_tool_request(hash_table.new_with(
+			:id, "request", :tool_id, id,
+			:arguments, hash_table.new_with(:text, "completed result")))
+		_self.assert_false(response[:success])
+		_self.assert_not_unset(response[:text].index_of_seq("may have executed"))
+		_self.assert_not_unset(response[:text].index_of_seq("Traceback:"))
+		_self.assert_not_unset(response[:text].index_of_seq("completed result"))
+	_protection
+		_if stubbed? _then stub_method_helper.restore_stubbed_method(mcp_tool_log, :|append()|) _endif
+		_if registered? _then mcp_tool_registry.remove(id) _endif
+		_if file_name _isnt _unset _andif system.file_exists?(file_name) _then system.unlink(file_name) _endif
+	_endprotect
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+_method mcp_server_test.test_concurrent_log_appends()
+	## Concurrent writers preserve complete, individually decodable records.
+	_local token << system.create_temp_file("mcp-log-concurrency")
+	_local directory << token + "_logs"
+	_local file_name, first_thread, second_thread
+	_local failures << rope.new()
+	_protect
+		_local logger << mcp_tool_log.new(directory)
+		file_name << logger.file_name("concurrent")
+		_local worker <<
+			_proc(label)
+				_import logger, file_name, failures
+				_try _with failure
+					_local index << 0
+					_while index < 20
+					_loop
+						index +<< 1
+						logger.append(file_name, hash_table.new_with(
+							:id, write_string(label, index), :text, "concurrent record"))
+					_endloop
+				_when error
+					_lock failures
+						failures.add_last(failure.report_contents_string)
+					_endlock
+				_endtry
+			_endproc
+		first_thread << worker.fork("a")
+		second_thread << worker.fork("b")
+		first_thread.wait_for_termination()
+		second_thread.wait_for_termination()
+		_self.assert_equals(0, failures.size)
+
+		_local input << external_text_input_stream.new(file_name, :utf8)
+		_protect
+			_local decoder << json_decoder.new()
+			_local seen << equality_hash_table.new()
+			_local line << input.get_line()
+			_while line _isnt _unset
+			_loop
+				_local record << decoder.parse_string(line)
+				_self.assert_equals("concurrent record", record[:text])
+				_self.assert_unset(seen[record[:id]])
+				seen[record[:id]] << _true
+				line << input.get_line()
+			_endloop
+			_self.assert_equals(40, seen.size)
+		_protection
+			input.close()
+		_endprotect
+	_protection
+		_if first_thread _isnt _unset _then first_thread.wait_for_termination() _endif
+		_if second_thread _isnt _unset _then second_thread.wait_for_termination() _endif
+		_if file_name _isnt _unset _andif system.file_exists?(file_name) _then system.unlink(file_name) _endif
+		_if system.file_exists?(directory) _then system.rmdir(directory) _endif
+		system.unlink(token)
+	_endprotect
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+_method mcp_server_test.test_evaluate_magik_output()
+	## Captures output from multiple chunks.
+	_local code <<
+		"_block" + %newline +
+		"	write('first chunk')" + %newline +
+		"_endblock" + %newline +
+		"$" + %newline +
+		"write('second chunk')" + %newline +
+		"$" + %newline
+	_local result << mcp_evaluate_magik_tool.execute(hash_table.new_with(:code, code))
+	_self.assert_not_unset(result.index_of_seq("first chunk"))
+	_self.assert_not_unset(result.index_of_seq("second chunk"))
 _endmethod
 $
 

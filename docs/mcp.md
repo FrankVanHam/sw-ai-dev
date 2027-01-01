@@ -69,11 +69,6 @@ containing only `$`; each chunk is run with `magik_text.unsafe_evaluate()` and
 starts in the `user` package. Wrap multiple statements in
 `_block ... _endblock`.
 
-Every request is appended, with a timestamp, to `mcp_free_expression.log`
-before it is executed. The file is written to the directory named by the
-`FVH_MCP_FREE_EXPRESSION_LOG_DIR` environment variable, or to the Smallworld
-temporary directory if that is not set. Do not put secrets in the code.
-
 This tool allows arbitrary code execution in the session, and the HTTP
 endpoint does not authenticate callers (see [Security](#security)).
 
@@ -214,6 +209,27 @@ registry instances may still contain selector executors and the old slot layout.
 
 Start the Smallworld server first, then start the server connection in VS Code.
 See the [VS Code MCP configuration reference](https://code.visualstudio.com/docs/agents/reference/mcp-configuration).
+
+## Tool logs
+
+Each server session writes a separate timestamped file per dispatched tool in
+`FVH_MCP_LOG_DIR`, or in the Smallworld temporary directory when the variable
+is unset or empty. The directory is created if needed. Subsequent calls to
+the same tool append to that session's file; restarting the server creates
+new files.
+
+Logs are UTF-8 JSON Lines. Each timestamped request record contains the
+arguments and a bridge request ID; the corresponding response record contains
+the same ID, success status, and returned text, including tool errors. Requests
+are written before execution, so a hanging call can have no response record.
+Concurrent writes are synchronized. Calls rejected or expired before Magik
+dispatch, including bridge-level timeouts, are not logged there; a dispatched
+call that times out may still produce its eventual response record.
+
+Logging is mandatory: a request-log failure prevents execution, and a
+response-log failure returns an error even if the tool already ran. Logs can
+contain sensitive arguments, results, and error reports. Protect the directory,
+manage its retention, and do not send secrets to tools.
 
 ## Security
 

@@ -35,3 +35,10 @@ This repository uses two Open Knowledge Format (OKF) bundles under `.okf/` that 
 3. **Treat OKF as authoritative:** If code comments or assumptions conflict with `.okf/` specifications (schemas, metrics, constraints), follow `.okf/` and flag the discrepancy.
 
 ```
+Be aware: if you put the okf file in .gitignore, because you dont want them exposed, then the ai agent will not find them. In that case add an additional instruction like:   
+```
+## Critical Access Rules (Gitignored Folder)
+- **Do NOT use workspace file search or grep tools to discover `.okf/` files.** Because `.okf/` is listed in `.gitignore`, VS Code's standard search and semantic index tools automatically exclude it and will return empty results.
+- **Always read `.okf/` files directly by exact path** using your file-reading tool (`read_file`), starting with `.okf/index.md`.
+- If you need to search inside `.okf/` without knowing the exact filename, use the terminal tool (e.g., `rg` or `findstr` targeting `.okf/`) rather than workspace search.
+```

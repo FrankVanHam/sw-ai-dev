@@ -1,0 +1,77 @@
+#% text_encoding = iso8859_1
+_package user
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+## Appends correlated MCP request and response records to per-tool session logs.
+def_slotted_exemplar(:mcp_tool_log,
+	{
+		{:directory, _unset},
+		{:timestamp, _unset},
+		{:files, _unset}
+	})
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+_method mcp_tool_log.new(_optional directory)
+	## Creates a session log, using FVH_MCP_LOG_DIR or the temporary directory by default.
+	_return _clone.init(directory)
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+_private _method mcp_tool_log.init(directory)
+	_if directory _is _unset
+	_then
+		directory << system.getenv("FVH_MCP_LOG_DIR")
+	_endif
+	_if directory _is _unset _orif directory.empty?
+	_then
+		directory << system.temp_directory_name
+	_endif
+	.directory << directory
+	.timestamp << sw_regexp.new("[^A-Za-z0-9_-]").replace_all(
+		write_string(date_time.now()), "_")
+	.files << equality_hash_table.new()
+	_return _self
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+_method mcp_tool_log.file_name(tool_name)
+	## Returns the session's unique log file for TOOL_NAME, creating it on first use.
+	_lock .files
+		_local file_name << .files[tool_name]
+		_if file_name _is _unset
+		_then
+			system.mkdir_tree(.directory)
+			_local safe_name << sw_regexp.new("[^A-Za-z0-9_-]").replace_all(tool_name, "_")
+			_local base_name << write_string(safe_name, "_", .timestamp, ".log")
+			file_name << system.create_temp_file(base_name, .directory)
+			_if file_name _is _unset
+			_then
+				condition.raise(
+					:file_not_creatable,
+					:filename, system.pathname_down(.directory, base_name))
+			_endif
+			.files[tool_name] << file_name
+		_endif
+		_return file_name
+	_endlock
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+_method mcp_tool_log.append(file_name, record)
+	## Appends RECORD as one UTF-8 JSON line, without interleaving other records.
+	_local line << json_encoder.new().generate_string(record)
+	_lock .files
+		_local stream << external_text_output_stream.new_appending(file_name, :utf8)
+		_protect
+			stream.write(line, %newline)
+		_protection
+			stream.close()
+		_endprotect
+	_endlock
+_endmethod
+$

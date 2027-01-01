@@ -8,6 +8,7 @@ def_slotted_exemplar(:magik_mcp_server,
 	{
 		{:java_server, _unset},
 		{:registry, _unset},
+		{:request_log, _unset},
 		{:listener_thread, _unset},
 		{:started?, _false}
 	})
@@ -23,6 +24,7 @@ _pragma(classify_level=restricted, topic={mcp})
 _private _method magik_mcp_server.init(_optional port)
 	.java_server << mcp_server.new(port.default(0))
 	.registry << user:mcp_tool_registry
+	.request_log << mcp_tool_log.new()
 	.listener_thread << _unset
 	.started? << _false
 	>> _self
@@ -37,6 +39,7 @@ _method magik_mcp_server.start()
 	_endif
 
 	_protect
+		.request_log << mcp_tool_log.new()
 		.java_server.start_bridge()
 		.registry.attach(_self)
 		_self.start_listener_thread()
@@ -66,6 +69,13 @@ $
 _pragma(classify_level=restricted, topic={mcp})
 _method magik_mcp_server.port()
 	>> .java_server.port()
+_endmethod
+$
+
+_pragma(classify_level=restricted, topic={mcp})
+_method magik_mcp_server.log_file_name(tool_name)
+	## Returns the current session's log file for TOOL_NAME.
+	_return .request_log.file_name(tool_name)
 _endmethod
 $
 
@@ -154,7 +164,8 @@ _method magik_mcp_server.execute_tool_request(request)
 	## Executes a decoded REQUEST and returns an object with :id, :success and :text.
 	## Errors include the condition report and a traceback captured before unwinding.
 	_local success? << _true
-	_local text, traceback_text
+	_local text, traceback_text, log_file
+	_local request_log << .request_log
 	_try _with failure
 		_handling error _with
 		_proc(raised_condition)
@@ -173,6 +184,12 @@ _method magik_mcp_server.execute_tool_request(request)
 				:string,
 				write_string("Unknown tool ID: ", request[:tool_id]))
 		_endif
+		log_file << request_log.file_name(tool.name)
+		request_log.append(log_file, hash_table.new_with(
+			:timestamp, write_string(date_time.now()),
+			:phase, "request",
+			:id, request[:id],
+			:arguments, request[:arguments]))
 		_local result << tool.executor.execute(request[:arguments])
 		_if result.is_class_of?("")
 		_then
@@ -189,6 +206,39 @@ _method magik_mcp_server.execute_tool_request(request)
 			%newline,
 			traceback_text)
 	_endtry
+
+	_if log_file _isnt _unset
+	_then
+		_try _with log_failure
+			_handling error _with
+			_proc(raised_condition)
+				_import traceback_text
+				_local output << internal_text_output_stream.new()
+				_thisthread.traceback(output, _false)
+				traceback_text << output.string
+				raised_condition.continue_handling()
+			_endproc
+
+			request_log.append(log_file, hash_table.new_with(
+				:timestamp, write_string(date_time.now()),
+				:phase, "response",
+				:id, request[:id],
+				:success, success?,
+				:text, text))
+		_when error
+			success? << _false
+			text << write_string(
+				"Could not log the tool response; the tool may have executed: ",
+				log_failure.report_contents_string,
+				%newline,
+				"Traceback:",
+				%newline,
+				traceback_text,
+				%newline,
+				"Original response: ",
+				text)
+		_endtry
+	_endif
 
 	_return hash_table.new_with(
 		:id, request[:id],
